@@ -38,6 +38,9 @@ interface PitchVisualizationProps {
   squadLabel?: string;
   onPitchModeChange?: (mode: "squad" | "recommendation") => void;
   hasRecommendation?: boolean;
+  /** Hides the ZN Pick tab: under a wildcard the plan on the pitch already is
+   *  the draft, and a second tab with the same fifteen read as another squad. */
+  hideRecommendationTab?: boolean;
   isLiveGw?: boolean;
   /** Timestamp of the last successful squad fetch; shown while a GW is live. */
   updatedAt?: number | null;
@@ -183,6 +186,7 @@ export const PitchVisualization = ({
   squadLabel = "Squad",
   onPitchModeChange,
   hasRecommendation = false,
+  hideRecommendationTab = false,
   isLiveGw = false,
   updatedAt = null,
   showActualPoints = false,
@@ -331,6 +335,7 @@ export const PitchVisualization = ({
                 >
                   {squadLabel}
                 </button>
+                {!hideRecommendationTab && (
                 <button
                   onClick={() => hasRecommendation && onPitchModeChange("recommendation")}
                   disabled={!hasRecommendation}
@@ -344,6 +349,7 @@ export const PitchVisualization = ({
                 >
                   ZN Pick
                 </button>
+                )}
                 {chipInfo?.is_active && chipName && (
                   <span className="ml-1 px-2 py-0.5 rounded-md bg-accent/15 text-accent text-xs font-semibold">
                     {chipName}

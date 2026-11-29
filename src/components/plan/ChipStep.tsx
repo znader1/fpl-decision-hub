@@ -1,18 +1,22 @@
 import { Badge } from "@/components/ui/badge";
 import { fmtGain } from "@/lib/format";
 import type { PlanChip } from "@/lib/gwPlan";
+import type { WildcardPreset } from "@/lib/fplAssistantApi";
 import type { ChipOption } from "@/lib/planFlow";
+import { WILDCARD_PRESET_LABELS } from "./WildcardDraftStrip";
 import { RadioCard, RadioDot } from "./RadioCard";
 
 interface ChipStepProps {
   options: ChipOption[];
   value: PlanChip;
   onPick: (chip: Exclude<PlanChip, null>) => void;
+  /** The squad style the wildcard draft is built with (last chosen on the Wildcard page). */
+  wildcardPreset?: WildcardPreset;
 }
 
 /** Step 4: Save / Bench Boost / Free Hit / Triple Captain / Wildcard as radio cards,
  *  each with its gain and how it compares with the chip's best week. */
-export function ChipStep({ options, value, onPick }: ChipStepProps) {
+export function ChipStep({ options, value, onPick, wildcardPreset }: ChipStepProps) {
   return (
     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
       {options.map((o) => {
@@ -34,6 +38,11 @@ export function ChipStep({ options, value, onPick }: ChipStepProps) {
               {o.gainNote && <span className="ml-1.5 text-xs font-medium text-muted-foreground">{o.gainNote}</span>}
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">{o.why}</p>
+            {o.chip === "wildcard" && wildcardPreset && (
+              <p className="text-xs text-muted-foreground">
+                Picking it puts the <span className="font-semibold text-foreground">{WILDCARD_PRESET_LABELS[wildcardPreset]}</span> draft on your pitch.
+              </p>
+            )}
             {o.chip === "wildcard" && (
               // Plain anchor: this step renders outside a Router in tests and the
               // page is a lazy route, so a full navigation is fine here.
