@@ -26,6 +26,9 @@ import {
   dropWildcardDraft,
   isNewWildcardDraft,
   wildcardSquadView,
+  moveArmband,
+  transfersDecided,
+  wildcardMoves,
   type GwPlan,
 } from "./gwPlan";
 import { planToTeam } from "./planTeam";
@@ -597,5 +600,58 @@ describe("wildcard draft as the plan's squad", () => {
       "Wildcard: transfer out P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P14, P13, P15; bring in W1, W2, W3, W4, W5, W6, W7, W8, W9, W10, W11, W12, W14, W13, W15 (free).",
     );
     expect(todo).toContain("Activate Wildcard.");
+  });
+});
+
+describe("armband after a sale", () => {
+  // Captain 5 (MID, 7) is sold for DEF 97 (3); vice 6 (MID, 6) is the best left.
+  const capSale = [{ sell: { id: 5, name: "P5", team: "AAA", price: 8 }, buy: { id: 97, name: "P97", team: "BBB", price: 5 }, this_gw_gain: 0.5, horizon_gain: 2.5 }];
+  const lookup = { ...buildPlayerLookup(SQUAD, undefined), 97: mkPlayer(97, "DEF", 3) };
+  const seed = seedPlan(SQUAD);
+
+  it("does not hand the armband to the buy: it goes to the best starter left, the vice to the next", () => {
+    const made = { ...seed, ...transferChoicePatch(seed, "make", capSale, lookup) };
+    expect(made).toMatchObject({ cap: 6, vice: 9, armband: { cap: 6, vice: 9, prevCap: 5, prevVice: 6 } });
+    expect(resolvePlan(made, capSale).cap).toBe(6);
+    expect(resolvePlan(made, capSale).cap).not.toBe(97);
+  });
+
+  it("rolling gives the old captain his armband back", () => {
+    const made = { ...seed, ...transferChoicePatch(seed, "make", capSale, lookup) };
+    const rolled = { ...made, ...transferChoicePatch(made, "roll", capSale, lookup) };
+    expect(rolled).toMatchObject({ cap: 5, vice: 6, armband: null });
+  });
+
+  it("keeps a captain the user picked after the sale when rolling", () => {
+    const made = { ...seed, ...transferChoicePatch(seed, "make", capSale, lookup) };
+    const picked = { ...made, cap: 9, vice: 6 };
+    expect(transferChoicePatch(picked, "roll", capSale, lookup)).toMatchObject({ cap: 9, vice: 6, armband: null });
+  });
+
+  it("moves only the vice when the vice is sold", () => {
+    const viceSale = [{ ...capSale[0], sell: { id: 6, name: "P6", team: "AAA", price: 6 } }];
+    expect(moveArmband(seed, viceSale, lookup)).toMatchObject({ cap: 5, vice: 9 });
+  });
+
+  it("leaves the armband alone when neither is sold or nothing is projected", () => {
+    expect(moveArmband(seed, makeMoves(rec(detail())), lookup)).toBeNull();
+    expect(moveArmband(seed, capSale, {})).toBeNull();
+  });
+});
+
+describe("wildcard transfers", () => {
+  const base = seedPlan(SQUAD);
+  const draft: GwPlan = { ...base, chip: "wildcard", xi: [...base.xi.slice(0, 10), 99], wildcardSquad: [mkPlayer(99, "FWD", 6)] };
+
+  it("lists the draft's changes against the real squad", () => {
+    expect(wildcardMoves(draft, base)).toEqual({ out: [base.xi[10]], in: [99] });
+    expect(wildcardMoves({ ...draft, chip: "none" }, base)).toBeNull();
+  });
+
+  it("counts a wildcard draft as the transfers decision", () => {
+    expect(transfersDecided(base)).toBe(false);
+    expect(transfersDecided({ ...base, transfer: "roll" })).toBe(true);
+    expect(transfersDecided(draft)).toBe(true);
+    expect(transfersDecided({ ...draft, wildcardSquad: null })).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import {
   type FplTeamRecommendation,
 } from "@/lib/fplAssistantApi";
 import { fmtGain } from "@/lib/format";
-import { makeMoves, pickIsStale, resolvePlan, type GwPlan, type PlanDecisionKey, type PlayerLookup } from "@/lib/gwPlan";
+import { makeMoves, pickIsStale, resolvePlan, wildcardMoves, type GwPlan, type PlanDecisionKey, type PlayerLookup } from "@/lib/gwPlan";
 
 export type WeekDecisionKey = PlanDecisionKey;
 
@@ -37,7 +37,11 @@ const captainRow = row("captain", "Captain");
 const benchRow = row("bench", "Bench order");
 const chipRow = row("chip", "Chip");
 
-function transfers(plan: GwPlan, rec: FplTeamRecommendation | undefined): WeekDecision {
+function transfers(plan: GwPlan, rec: FplTeamRecommendation | undefined, base?: GwPlan | null): WeekDecision {
+  if (plan.chip === "wildcard" && plan.wildcardSquad?.length) {
+    const wc = base ? wildcardMoves(plan, base) : null;
+    return transfersRow(wc ? `Wildcard · ${plural(wc.out.length, "change")}, all free` : "Wildcard draft · all free", true);
+  }
   const d = rec?.transfer_plan_horizon?.verdict_detail;
   const moves = makeMoves(rec, plan.pick);
   if (plan.transfer === "roll") {
@@ -64,14 +68,14 @@ function transfers(plan: GwPlan, rec: FplTeamRecommendation | undefined): WeekDe
 }
 
 function captain(plan: GwPlan, rec: FplTeamRecommendation | undefined, lookup: PlayerLookup): WeekDecision {
-  const r = resolvePlan(plan, makeMoves(rec, plan.pick));
+  const r = resolvePlan(plan, makeMoves(rec, plan.pick), lookup);
   if (!r.xi.includes(r.cap)) return captainRow("Captain is on the bench", false, true);
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
   return captainRow(`${name(r.cap)} (C) · ${name(r.vice)} (VC)`, Boolean(plan.reviewed.captain));
 }
 
 function bench(plan: GwPlan, rec: FplTeamRecommendation | undefined, lookup: PlayerLookup): WeekDecision {
-  const r = resolvePlan(plan, makeMoves(rec, plan.pick));
+  const r = resolvePlan(plan, makeMoves(rec, plan.pick), lookup);
   const first = r.bench[1];
   const name = first != null ? lookup[first]?.web_name ?? `#${first}` : undefined;
   return benchRow(name ? `${name} first sub` : "No bench returned", Boolean(plan.reviewed.bench));
@@ -94,19 +98,20 @@ function chip(plan: GwPlan, chipPlan: ChipPlanResponse | null | undefined, planE
 /** The four weekly decisions on the Command Center rail, in display order — read
  *  from the GW plan (never stored), with the recommendation and chip plan as context. */
 export function deriveWeekDecisions(input: WeekDecisionInput): WeekDecision[] {
-  const { plan, recommendation, lookup, chipPlan, chipPlanError } = input;
+  const { plan, base, recommendation, lookup, chipPlan, chipPlanError } = input;
+  // Chip first, like the steps: it decides the squad the others work on.
   if (!plan) {
     return [
+      chipRow("—", false),
       transfersRow("Loading your squad…", false),
       captainRow("—", false),
       benchRow("—", false),
-      chipRow("—", false),
     ];
   }
   return [
-    transfers(plan, recommendation),
+    chip(plan, chipPlan, Boolean(chipPlanError)),
+    transfers(plan, recommendation, base),
     captain(plan, recommendation, lookup),
     bench(plan, recommendation, lookup),
-    chip(plan, chipPlan, Boolean(chipPlanError)),
   ];
 }

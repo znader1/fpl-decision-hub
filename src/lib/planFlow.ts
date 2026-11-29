@@ -14,6 +14,7 @@ import {
   lineupChanged,
   resolvePlan,
   swapCheck,
+  transfersDecided,
   type GwPlan,
   type PlanChip,
   type PlanDecisionKey,
@@ -79,7 +80,7 @@ function footerSpec(args: { step: PlanStep; plan: GwPlan | null; decisions: Week
     if (warnings.length > 0) return { label: `Save GW${gw} plan`, disabled: true, hint: "Fix the warning to save", variant: "accent", hasBack };
     // The step chips / rail can land here without visiting Transfers or Chip,
     // whose own Next buttons gate on a choice — so Save gates on them too.
-    const undecided = [plan.transfer === null && "transfers", plan.chip === null && "chip"].filter(Boolean);
+    const undecided = [!transfersDecided(plan) && "transfers", plan.chip === null && "chip"].filter(Boolean);
     if (undecided.length > 0) {
       const hint = undecided.length === 2 ? "Decide transfers and chip first" : undecided[0] === "transfers" ? "Decide transfers first" : "Decide your chip first";
       return { label: `Save GW${gw} plan`, disabled: true, hint, variant: "accent", hasBack };
@@ -87,7 +88,7 @@ function footerSpec(args: { step: PlanStep; plan: GwPlan | null; decisions: Week
     return { label: `Save GW${gw} plan`, disabled: false, hint: "", variant: "accent", hasBack };
   }
   const label = `Next: ${STEP_LABELS[nextStep(step) as PlanStep]}`;
-  if ((step === "transfers" && plan.transfer === null) || (step === "chip" && plan.chip === null)) {
+  if ((step === "transfers" && !transfersDecided(plan)) || (step === "chip" && plan.chip === null)) {
     return { label, disabled: true, hint: "Pick an option to continue", variant: "primary", hasBack };
   }
   return { label, disabled: false, hint: "", variant: "primary", hasBack };
@@ -109,14 +110,18 @@ export function stepCopy(step: PlanStep, gw: number, opts: { locked: boolean; de
         title: `Your GW${gw} squad`,
         sub: `Work through the four decisions ${opts.desktop ? "on the left" : "below"}. Your changes appear here and stay put until you reset or the deadline passes.`,
       };
-    case "transfers":
-      return { eyebrow: "Step 1 of 4 · Transfers", title: "Make the move or roll?", sub: "ZN Pick compares the best free move with banking the transfer." };
-    case "captain":
-      return { eyebrow: "Step 2 of 4 · Captain", title: "Pick your captain.", sub: "Rank-aware captaincy: who the field holds, and what a haul would do." };
-    case "bench":
-      return { eyebrow: "Step 3 of 4 · Bench", title: "Set your bench order", sub: "Reorder subs, or swap a bench player with a starter. Formation rules are checked as you go." };
     case "chip":
-      return { eyebrow: "Step 4 of 4 · Chip", title: "Play a chip this week?", sub: "Compared with the best week left this season for each chip." };
+      return {
+        eyebrow: "Step 1 of 4 · Chip",
+        title: "Play a chip this week?",
+        sub: "Decided first: a Wildcard or Free Hit changes the squad the next steps work on. Compared with the best week left this season for each chip.",
+      };
+    case "transfers":
+      return { eyebrow: "Step 2 of 4 · Transfers", title: "Make the move or roll?", sub: "ZN Pick compares the best free move with banking the transfer." };
+    case "captain":
+      return { eyebrow: "Step 3 of 4 · Captain", title: "Pick your captain.", sub: "Rank-aware captaincy: who the field holds, and what a haul would do." };
+    case "bench":
+      return { eyebrow: "Step 4 of 4 · Bench", title: "Set your bench order", sub: "Reorder subs, or swap a bench player with a starter. Formation rules are checked as you go." };
     case "confirm":
       return { eyebrow: "Review", title: opts.locked ? `You're set for GW${gw}.` : "Review and save your plan", sub: "Tap any row to change it." };
   }
@@ -136,15 +141,22 @@ export interface ReviewRow {
 }
 
 export function reviewSummary(plan: GwPlan, base: GwPlan, moves: FplTransferVerdictMove[], lookup: PlayerLookup, decisions: WeekDecision[]): ReviewRow[] {
-  const r = resolvePlan(plan, moves);
+  const r = resolvePlan(plan, moves, lookup);
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
   const transfersRow = decisions.find((d) => d.key === "transfers");
+  const wildcard = plan.chip === "wildcard" && Boolean(plan.wildcardSquad?.length);
   return [
+    {
+      key: "chip",
+      label: "Chip",
+      value: plan.chip === null ? "Not decided" : plan.chip === "none" ? "Save chips" : CHIP_LABELS[plan.chip],
+      changed: plan.chip !== null && plan.chip !== "none",
+    },
     {
       key: "transfers",
       label: "Transfers",
-      value: plan.transfer === null ? "Not decided" : (transfersRow?.value ?? (plan.transfer === "roll" ? "Roll the transfer" : "Make the move")),
-      changed: plan.transfer === "make" && moves.length > 0,
+      value: !transfersDecided(plan) ? "Not decided" : (transfersRow?.value ?? (plan.transfer === "roll" ? "Roll the transfer" : "Make the move")),
+      changed: wildcard || (plan.transfer === "make" && moves.length > 0),
     },
     {
       key: "captain",
@@ -158,13 +170,70 @@ export function reviewSummary(plan: GwPlan, base: GwPlan, moves: FplTransferVerd
       value: `${r.bench.slice(1).map(name).join(", ")} · ${name(r.bench[0])} (GK)`,
       changed: lineupChanged(plan, base),
     },
-    {
-      key: "chip",
-      label: "Chip",
-      value: plan.chip === null ? "Not decided" : plan.chip === "none" ? "Save chips" : CHIP_LABELS[plan.chip],
-      changed: plan.chip !== null && plan.chip !== "none",
-    },
   ];
+}
+
+/* ── captain step notices ─────────────────────────────────────────────────── */
+
+export interface CaptainNotice {
+  text: string;
+  tone: "info" | "warning";
+  /** Offer to drop Triple Captain (its player was sold and the new captain is under the bar). */
+  dropTripleCaptain?: boolean;
+}
+
+/** What the transfers did to the armband, and what Triple Captain is now worth. */
+export function captainNotices(args: {
+  plan: GwPlan;
+  resolved: ResolvedPlan;
+  lookup: PlayerLookup;
+  chipPlan?: ChipPlanResponse | null;
+}): CaptainNotice[] {
+  const { plan, resolved: r, lookup, chipPlan } = args;
+  const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
+  const notices: CaptainNotice[] = [];
+  const a = plan.transfer === "make" ? plan.armband : null;
+  const capSold = Boolean(a && a.prevCap !== a.cap && plan.cap === a.cap);
+  if (a && capSold) {
+    notices.push({ text: `Captain ${name(a.prevCap)} sold, armband moved to ${name(r.cap)}. Change it below if you prefer someone else.`, tone: "warning" });
+  } else if (a && a.prevVice !== a.vice && plan.vice === a.vice) {
+    notices.push({ text: `Vice-captain ${name(a.prevVice)} sold, vice moved to ${name(r.vice)}.`, tone: "info" });
+  }
+  if (plan.chip === "triple_captain") {
+    const xp = lookup[r.cap]?.xpts;
+    const gain = typeof xp === "number" ? `about ${fmtGain(Math.round(xp * 10) / 10)} xPts` : "an extra captain score";
+    const bar = chipPlan?.outlook?.find((x) => x.chip === "triple_captain")?.bar;
+    if (capSold && a) {
+      const under = typeof xp === "number" && typeof bar === "number" && xp < bar;
+      notices.push({
+        text: `Triple Captain was planned for ${name(a.prevCap)} (sold). On ${name(r.cap)} it adds ${gain}.${
+          under ? ` That's under the ${bar!.toFixed(0)}-pt bar ZN Pick plays it at: worth saving the chip?` : ""
+        }`,
+        tone: "warning",
+        dropTripleCaptain: under,
+      });
+    } else {
+      notices.push({ text: `Triple Captain is on ${name(r.cap)}: it adds ${gain}. Changing captain moves it too.`, tone: "info" });
+    }
+  }
+  return notices;
+}
+
+/** The squad-changing chip switch resets the other steps; say so before it happens.
+ *  Null when nothing would be lost. */
+export function chipSwitchWarning(plan: GwPlan, base: GwPlan, next: Exclude<PlanChip, null>): string | null {
+  const entering = next === "wildcard" && plan.chip !== "wildcard";
+  const leaving = plan.chip === "wildcard" && next !== "wildcard";
+  if (!entering && !leaving) return null;
+  const progress =
+    plan.transfer !== null ||
+    Boolean(plan.reviewed.captain || plan.reviewed.bench) ||
+    (!leaving && (plan.cap !== base.cap || plan.vice !== base.vice || lineupChanged(plan, base))) ||
+    (leaving && Boolean(plan.wildcardSquad?.length));
+  if (!progress) return null;
+  return entering
+    ? "Wildcard replaces your squad with the draft: your transfer, captain and bench choices will be reset. Continue?"
+    : "Leaving Wildcard puts your real squad back: the draft and its captain and bench choices will be reset. Continue?";
 }
 
 /* ── transfers step ───────────────────────────────────────────────────────── */

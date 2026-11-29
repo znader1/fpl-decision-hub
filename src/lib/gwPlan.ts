@@ -13,8 +13,10 @@ import {
  * step reads and writes this; nothing rebuilds the squad from the server.
  * Chips use the canonical vocabulary (never bb/fh/tc) — see CLAUDE.md.
  */
-export type PlanStep = "squad" | "transfers" | "captain" | "bench" | "chip" | "confirm";
-export const PLAN_STEPS: PlanStep[] = ["squad", "transfers", "captain", "bench", "chip", "confirm"];
+export type PlanStep = "squad" | "chip" | "transfers" | "captain" | "bench" | "confirm";
+/** Chip first: a Wildcard / Free Hit replaces the squad and Triple Captain picks
+ *  the captain, so the later steps work on what the chip leaves (user, 2026-11). */
+export const PLAN_STEPS: PlanStep[] = ["squad", "chip", "transfers", "captain", "bench", "confirm"];
 export const STEP_LABELS: Record<PlanStep, string> = {
   squad: "Squad",
   transfers: "Transfers",
@@ -51,6 +53,9 @@ export interface GwPlan {
    *  show the draft (names, fixtures, xPts) after a reload without rerunning ZN
    *  Pick. xi/bench/cap/vice hold the draft's lineup; `base` keeps the real squad. */
   wildcardSquad?: FplTeamRecommendationPlayer[] | null;
+  /** Set when "make" sold the captain or vice: the armband moved to the best
+   *  remaining starter (plan ids). Leaving "make" gives it back if untouched. */
+  armband?: { cap: number; vice: number; prevCap: number; prevVice: number } | null;
 }
 
 export type PlanPatch = Partial<GwPlan> | ((plan: GwPlan) => Partial<GwPlan>);
@@ -203,7 +208,40 @@ export function transferChoicePatch(
       break;
     }
   }
-  return { transfer: choice, xi, bench, promoted };
+  let { cap, vice } = plan;
+  let armband = plan.armband ?? null;
+  if (armband && choice !== "make") {
+    // Untouched since the sale: the old captain is back in the squad, so is his armband.
+    if (cap === armband.cap && vice === armband.vice) ({ prevCap: cap, prevVice: vice } = armband);
+    armband = null;
+  }
+  if (choice === "make" && !armband) {
+    const moved = moveArmband({ ...plan, xi, bench }, moves, lookup);
+    if (moved) ({ cap, vice, armband } = moved);
+  }
+  return { transfer: choice, xi, bench, promoted, cap, vice, armband };
+}
+
+/**
+ * A sold captain must not pass the armband to whoever replaces him (a defender
+ * bought for a forward would inherit it): it goes to the best projected starter
+ * after the moves, the vice to the next best. Null when neither is sold or the
+ * starters have no projections.
+ */
+export function moveArmband(
+  plan: GwPlan,
+  moves: FplTransferVerdictMove[],
+  lookup: PlayerLookup,
+): { cap: number; vice: number; armband: NonNullable<GwPlan["armband"]> } | null {
+  const sold = new Set(moves.map((m) => m.sell.id));
+  if (!sold.has(plan.cap) && !sold.has(plan.vice)) return null;
+  const swap = new Map(moves.map((m) => [m.sell.id, m.buy.id]));
+  const xp = (id: number) => lookup[swap.get(id) ?? id]?.xpts;
+  const ranked = plan.xi.filter((id) => typeof xp(id) === "number").sort((a, b) => (xp(b) as number) - (xp(a) as number));
+  if (ranked.length < 2) return null;
+  const cap = sold.has(plan.cap) ? ranked[0] : plan.cap;
+  const vice = sold.has(plan.vice) || plan.vice === cap ? ranked.find((id) => id !== cap)! : plan.vice;
+  return { cap, vice, armband: { cap, vice, prevCap: plan.cap, prevVice: plan.vice } };
 }
 
 /**
@@ -337,7 +375,7 @@ const idSet = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 export function adoptWildcardDraft(rec: FplSquad): Partial<GwPlan> | null {
   if ((rec.starting_xi?.length ?? 0) !== 11 || (rec.bench?.length ?? 0) !== 4) return null;
   const { xi, bench, cap, vice } = seedPlan(rec);
-  return { xi, bench, cap, vice, transfer: null, promoted: null, pick: null, wildcardSquad: [...rec.starting_xi, ...rec.bench] };
+  return { xi, bench, cap, vice, transfer: null, promoted: null, pick: null, armband: null, wildcardSquad: [...rec.starting_xi, ...rec.bench] };
 }
 
 /** The draft holds other players than the plan (a new draft, not a lineup edit). */
@@ -348,7 +386,7 @@ export function isNewWildcardDraft(plan: GwPlan, rec: FplSquad): boolean {
 
 /** Back to the real squad once the plan no longer plays Wildcard. */
 export function dropWildcardDraft(base: GwPlan): Partial<GwPlan> {
-  return { xi: base.xi, bench: base.bench, cap: base.cap, vice: base.vice, promoted: null, wildcardSquad: null };
+  return { xi: base.xi, bench: base.bench, cap: base.cap, vice: base.vice, promoted: null, armband: null, wildcardSquad: null };
 }
 
 /** The saved wildcard squad as a squad payload (Fixtures planner), or null. */
@@ -464,6 +502,20 @@ export function countChanges(plan: GwPlan, base: GwPlan, moves: FplTransferVerdi
 }
 
 /** The teal "do this in the FPL app" list on the saved review. */
+/** The wildcard draft's changes against the real squad (plan ids = player ids). */
+export function wildcardMoves(plan: GwPlan, base: GwPlan): { out: number[]; in: number[] } | null {
+  if (plan.chip !== "wildcard" || !plan.wildcardSquad?.length) return null;
+  const now = new Set([...plan.xi, ...plan.bench]);
+  const had = new Set([...base.xi, ...base.bench]);
+  return {
+    out: [...base.xi, ...base.bench].filter((id) => !now.has(id)),
+    in: [...plan.xi, ...plan.bench].filter((id) => !had.has(id)),
+  };
+}
+
+/** Transfers are settled: a make/roll choice, or a Wildcard draft (its moves are free). */
+export const transfersDecided = (plan: GwPlan) => plan.transfer !== null || (plan.chip === "wildcard" && Boolean(plan.wildcardSquad?.length));
+
 export function buildTodo(plan: GwPlan, base: GwPlan, moves: FplTransferVerdictMove[], lookup: PlayerLookup, hitCost = 0): string[] {
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
   const todo: string[] = [];
@@ -471,15 +523,10 @@ export function buildTodo(plan: GwPlan, base: GwPlan, moves: FplTransferVerdictM
     const cost = hitCost > 0 ? `−${hitCost} hit` : "free";
     for (const m of moves) todo.push(`Transfer out ${m.sell.name}, bring in ${m.buy.name} (${cost}).`);
   }
-  if (plan.chip === "wildcard" && plan.wildcardSquad?.length) {
-    const now = new Set([...plan.xi, ...plan.bench]);
-    const had = new Set([...base.xi, ...base.bench]);
-    const out = [...base.xi, ...base.bench].filter((id) => !now.has(id));
-    const inn = [...plan.xi, ...plan.bench].filter((id) => !had.has(id));
-    if (out.length > 0) todo.push(`Wildcard: transfer out ${out.map(name).join(", ")}; bring in ${inn.map(name).join(", ")} (free).`);
-  }
+  const wc = wildcardMoves(plan, base);
+  if (wc && wc.out.length > 0) todo.push(`Wildcard: transfer out ${wc.out.map(name).join(", ")}; bring in ${wc.in.map(name).join(", ")} (free).`);
   const r = resolvePlan(plan, moves);
-  if (plan.cap !== base.cap || plan.vice !== base.vice) todo.push(`Set ${name(r.cap)} as captain and ${name(r.vice)} as vice.`);
+  if (r.cap !== base.cap || r.vice !== base.vice) todo.push(`Set ${name(r.cap)} as captain and ${name(r.vice)} as vice.`);
   if (lineupChanged(plan, base)) todo.push(`Set your bench to ${r.bench.slice(1).map(name).join(", ")}.`);
   if (plan.chip && plan.chip !== "none") todo.push(`Activate ${CHIP_LABELS[plan.chip]}.`);
   if (todo.length === 0) todo.push("No changes needed. Your FPL team already matches this plan.");

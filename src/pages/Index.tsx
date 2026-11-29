@@ -20,6 +20,7 @@ import {
   swapCheck,
   swapPlayers,
   reconcilePromotion,
+  wildcardMoves,
   suggestedBench,
   transferPickPatch,
   pickIsStale,
@@ -36,6 +37,8 @@ import {
   flowStrategy,
   recFitsPlan,
   showChipNudge,
+  captainNotices,
+  chipSwitchWarning,
   firstUnfinishedStep,
   footerFor,
   nextStep,
@@ -656,6 +659,16 @@ const Index = () => {
     });
   }, [planRec, resolvedPlan, playerLookup, captainGoal, basePlan?.cap]);
   const planWarnings = resolvedPlan ? reviewWarnings(resolvedPlan) : [];
+  const captainNoticeList = useMemo(
+    () => (plan && resolvedPlan ? captainNotices({ plan, resolved: resolvedPlan, lookup: playerLookup, chipPlan: chipPlanQuery.data }) : []),
+    [plan, resolvedPlan, playerLookup, chipPlanQuery.data],
+  );
+  const wildcardTransfers = useMemo(() => {
+    const wc = plan && basePlan ? wildcardMoves(plan, basePlan) : null;
+    if (!wc) return null;
+    const name = (id: number) => playerLookup[id]?.web_name ?? `#${id}`;
+    return { out: wc.out.map(name), in: wc.in.map(name) };
+  }, [plan, basePlan, playerLookup]);
   const deadlineRemaining = useCountdown(nextEventQuery.data?.deadline_time_utc);
   const countdownText = deadlineRemaining !== null && deadlineRemaining > 0 ? formatCountdown(deadlineRemaining) : "";
 
@@ -917,6 +930,9 @@ const Index = () => {
     recommendationMutation.mutate(buildRecommendationParams(deadlineGw, { chipStrategy: "wildcard" }));
   };
   const handlePickChip = (chip: Exclude<PlanChip, null>) => {
+    // Going back to the Chip step: a wildcard switch resets the later steps, so ask first.
+    const warning = plan && basePlan ? chipSwitchWarning(plan, basePlan, chip) : null;
+    if (warning && !window.confirm(warning)) return;
     const pick = chipPick(chip, chipStrategy);
     if (pick.chipStrategy !== null) switchStrategyForDeadline(pick.chipStrategy);
     // Already on the wildcard strategy (a preview or a hand-off): no strategy
@@ -1170,6 +1186,7 @@ const Index = () => {
                   error={recommendErrorMessage}
                   onRun={rerunPick}
                   horizonGws={horizonGws}
+                  wildcard={wildcardTransfers}
                   onHorizonChange={(h) => {
                     // A 1-GW horizon judges this week alone (an injured starter
                     // out for one match is a real move); the rerun uses it.
@@ -1180,7 +1197,15 @@ const Index = () => {
               )}
               {step === "captain" &&
                 (captainLab ? (
-                  <CaptainStep lab={captainLab} goal={captainGoal} onGoal={changeGoal} onMakeCaptain={makeCaptain} onMakeVice={makeVice} />
+                  <CaptainStep
+                    lab={captainLab}
+                    goal={captainGoal}
+                    onGoal={changeGoal}
+                    onMakeCaptain={makeCaptain}
+                    onMakeVice={makeVice}
+                    notices={captainNoticeList}
+                    onDropTripleCaptain={() => setPlan({ chip: "none" })}
+                  />
                 ) : (
                   <RunPickCard
                     idle="Run ZN Pick to see your captain options."
