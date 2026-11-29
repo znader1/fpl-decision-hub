@@ -21,12 +21,27 @@ interface TransfersStepProps {
   /** Horizon the moves are judged over; with a handler the step shows a 1/2/3/5 GW control. */
   horizonGws?: number;
   onHorizonChange?: (horizonGws: number) => void;
+  /** The plan plays Wildcard: its draft's changes replace the make/roll choice
+   *  ("pending" while the draft is still being built). */
+  wildcard?: { out: string[]; in: string[] } | "pending" | null;
 }
 
 const HORIZON_CHOICES = [1, 2, 3, 5];
 
 /** Step 1: "Make the move" (the verdict's moves) vs "Roll the transfer", as two radio cards. */
-export function TransfersStep({ options, value, pick = null, onPick, loading = false, onRun = () => {}, error, horizonGws, onHorizonChange }: TransfersStepProps) {
+export function TransfersStep({ options, value, pick = null, onPick, loading = false, onRun = () => {}, error, horizonGws, onHorizonChange, wildcard = null }: TransfersStepProps) {
+  if (wildcard === "pending") {
+    return (
+      <RunPickCard
+        idle="Wildcard is on. Build its draft to see your free transfers."
+        working="Building your wildcard draft…"
+        loading={loading}
+        error={error}
+        onRun={onRun}
+      />
+    );
+  }
+  if (wildcard) return <WildcardTransfers out={wildcard.out} inn={wildcard.in} />;
   const horizonControl = onHorizonChange ? (
     <div role="group" aria-label="Judge moves over" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       <span className="mr-1">Judge moves over</span>
@@ -145,6 +160,37 @@ export function TransfersStep({ options, value, pick = null, onPick, loading = f
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Wildcard on: no make/roll, the draft's moves are the transfers (all free). */
+function WildcardTransfers({ out, inn }: { out: string[]; inn: string[] }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-base font-extrabold text-foreground">Wildcard transfers</span>
+        <Badge className="bg-primary text-white hover:bg-primary">All free</Badge>
+      </div>
+      {out.length === 0 ? (
+        <p className="text-muted-foreground">The draft keeps your current 15.</p>
+      ) : (
+        <>
+          <p>
+            <span className="font-semibold text-foreground">Out:</span> <span className="text-muted-foreground">{out.join(", ")}</span>
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">In:</span> <span className="text-muted-foreground">{inn.join(", ")}</span>
+          </p>
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">
+        To change the draft, pick another squad on the{" "}
+        <a href="/app/wildcard" className="font-semibold text-primary underline-offset-2 hover:underline">
+          Wildcard page
+        </a>{" "}
+        and press "Use this squad".
+      </p>
     </div>
   );
 }

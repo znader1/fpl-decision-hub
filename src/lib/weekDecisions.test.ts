@@ -64,14 +64,14 @@ const withPlan = (over: Partial<GwPlan>, rest: Partial<WeekDecisionInput> = {}) 
 describe("deriveWeekDecisions", () => {
   it("returns the four rows in order, none done on a fresh plan", () => {
     const rows = deriveWeekDecisions(base);
-    expect(rows.map((r) => r.label)).toEqual(["Transfers", "Captain", "Bench order", "Chip"]);
+    expect(rows.map((r) => r.label)).toEqual(["Chip", "Transfers", "Captain", "Bench order"]);
     expect(rows.every((r) => !r.done)).toBe(true);
   });
 
   it("waits for the squad before saying anything", () => {
     const rows = deriveWeekDecisions({ ...base, plan: null });
     expect(rows.every((r) => !r.done)).toBe(true);
-    expect(rows[0].value).toBe("Loading your squad…");
+    expect(rows[1].value).toBe("Loading your squad…");
   });
 
   it("transfers: undecided until the plan says make or roll", () => {

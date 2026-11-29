@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   autoSubPreview,
+  captainNotices,
+  chipSwitchWarning,
   chipOptions,
   chipPick,
   flowStrategy,
@@ -98,9 +100,10 @@ describe("footerFor", () => {
   it("names the next step and blocks Transfers/Chip until a choice is made", () => {
     expect(footerFor({ step: "transfers", plan: seed, decisions: dec(), warnings: [], gw: 29 })).toMatchObject({ label: "Next: Captain", disabled: true, hint: "Pick an option to continue", hasBack: true });
     expect(footerFor({ step: "transfers", plan: { ...seed, transfer: "roll" }, decisions: dec(), warnings: [], gw: 29 }).disabled).toBe(false);
-    expect(footerFor({ step: "chip", plan: seed, decisions: dec(), warnings: [], gw: 29 })).toMatchObject({ label: "Next: Review", disabled: true });
+    expect(footerFor({ step: "chip", plan: seed, decisions: dec(), warnings: [], gw: 29 })).toMatchObject({ label: "Next: Transfers", disabled: true });
     expect(footerFor({ step: "chip", plan: { ...seed, chip: "none" }, decisions: dec(), warnings: [], gw: 29 }).disabled).toBe(false);
     expect(footerFor({ step: "captain", plan: seed, decisions: dec(), warnings: [], gw: 29 })).toMatchObject({ label: "Next: Bench", disabled: false });
+    expect(footerFor({ step: "bench", plan: seed, decisions: dec(), warnings: [], gw: 29 })).toMatchObject({ label: "Next: Review" });
   });
   it("review: Save (accent), blocked by a warning, Done · back to squad once locked", () => {
     const decided = { ...seed, transfer: "roll" as const, chip: "none" as const };
@@ -123,8 +126,9 @@ describe("stepCopy", () => {
   it("writes the eyebrow, title and sub for each step", () => {
     expect(stepCopy("squad", 29, { locked: false, desktop: true })).toMatchObject({ eyebrow: "Overview", title: "Your GW29 squad" });
     expect(stepCopy("squad", 29, { locked: false, desktop: false }).sub).toContain("below");
-    expect(stepCopy("transfers", 29, { locked: false, desktop: true })).toMatchObject({ eyebrow: "Step 1 of 4 · Transfers", title: "Make the move or roll?" });
-    expect(stepCopy("bench", 29, { locked: false, desktop: true }).eyebrow).toBe("Step 3 of 4 · Bench");
+    expect(stepCopy("transfers", 29, { locked: false, desktop: true })).toMatchObject({ eyebrow: "Step 2 of 4 · Transfers", title: "Make the move or roll?" });
+    expect(stepCopy("bench", 29, { locked: false, desktop: true }).eyebrow).toBe("Step 4 of 4 · Bench");
+    expect(stepCopy("chip", 29, { locked: false, desktop: true }).eyebrow).toBe("Step 1 of 4 · Chip");
     expect(stepCopy("confirm", 29, { locked: false, desktop: true }).title).toBe("Review and save your plan");
     expect(stepCopy("confirm", 29, { locked: true, desktop: true }).title).toBe("You're set for GW29.");
   });
@@ -142,15 +146,15 @@ describe("reviewWarnings / reviewSummary", () => {
     const lk = buildPlayerLookup(SAMPLE_SQUAD, r);
     const edited: GwPlan = { ...seed, transfer: "make", cap: 237, vice: 449, chip: "bench_boost" };
     const rows = reviewSummary(edited, seed, makeMoves(r), lk, dec({ transfers: { value: "Haaland → Solanke · +2.4" } }));
-    expect(rows.map((x) => [x.key, x.changed])).toEqual([["transfers", true], ["captain", true], ["bench", false], ["chip", true]]);
-    expect(rows[0].value).toBe("Haaland → Solanke · +2.4");
-    expect(rows[1].value).toBe("Enzo (C) · B.Fernandes (VC)");
-    expect(rows[2].value).toBe("Thiago, Calvert-Lewin, Estève · Dúbravka (GK)");
-    expect(rows[3].value).toBe("Bench Boost");
+    expect(rows.map((x) => [x.key, x.changed])).toEqual([["chip", true], ["transfers", true], ["captain", true], ["bench", false]]);
+    expect(rows[1].value).toBe("Haaland → Solanke · +2.4");
+    expect(rows[2].value).toBe("Enzo (C) · B.Fernandes (VC)");
+    expect(rows[3].value).toBe("Thiago, Calvert-Lewin, Estève · Dúbravka (GK)");
+    expect(rows[0].value).toBe("Bench Boost");
     const fresh = reviewSummary(seed, seed, [], lk, dec());
     expect(fresh.every((x) => !x.changed)).toBe(true);
-    expect(fresh[3].value).toBe("Not decided");
-    expect(reviewSummary({ ...seed, chip: "none" }, seed, [], lk, dec())[3]).toMatchObject({ value: "Save chips", changed: false });
+    expect(fresh[0].value).toBe("Not decided");
+    expect(reviewSummary({ ...seed, chip: "none" }, seed, [], lk, dec())[0]).toMatchObject({ value: "Save chips", changed: false });
   });
 });
 
@@ -403,5 +407,67 @@ describe("showChipNudge", () => {
 
   it("nothing to show without a nudge", () => {
     expect(showChipNudge(null, "none", null)).toBe(false);
+  });
+});
+
+describe("captainNotices", () => {
+  const lk = { ...lookup, 9001: { ...lookup[449], web_name: "NewCap", xpts: 6.2 } };
+  const sold: GwPlan = {
+    ...seed,
+    transfer: "make",
+    cap: 9001,
+    vice: 237,
+    armband: { sells: [449], capSold: true, viceSold: false, cap: 9001, vice: 237, prevCap: 449, prevVice: 237 },
+  };
+  const r = resolvePlan(sold, []);
+
+  it("says the sold captain's armband moved", () => {
+    const n = captainNotices({ plan: sold, resolved: { ...r, cap: 9001 }, lookup: lk });
+    expect(n[0].text).toMatch(/^Captain .+ sold, armband moved to NewCap\./);
+  });
+
+  it("offers to save Triple Captain when its player was sold and the new captain is under the bar", () => {
+    const cp = chipPlan({ outlook: [{ chip: "triple_captain", event_id: 29, ev_gain: 9, bar: 10, status: "hold", reasons: [] }] });
+    const n = captainNotices({ plan: { ...sold, chip: "triple_captain" }, resolved: { ...r, cap: 9001 }, lookup: lk, chipPlan: cp });
+    const tc = n.find((x) => x.text.startsWith("Triple Captain"))!;
+    expect(tc.text).toContain("(sold). On NewCap it adds about +6.2 xPts. That's under the 10-pt bar");
+    expect(tc.dropTripleCaptain).toBe(true);
+  });
+
+  it("just states Triple Captain's gain when its player is still there", () => {
+    const n = captainNotices({ plan: { ...seed, chip: "triple_captain" }, resolved: resolvePlan(seed, []), lookup });
+    expect(n).toHaveLength(1);
+    expect(n[0].text).toMatch(/^Triple Captain is on .+: it adds/);
+    expect(n[0].dropTripleCaptain).toBeUndefined();
+  });
+
+  it("names the sale even when the buy took the armband (same slot)", () => {
+    const own: GwPlan = { ...sold, cap: 449, armband: { ...sold.armband!, cap: 449 } };
+    const n = captainNotices({ plan: own, resolved: { ...r, cap: 9001 }, lookup: lk });
+    expect(n[0].text).toMatch(/sold, armband moved to NewCap\./);
+  });
+
+  it("says nothing on a plain plan, or once the user re-picked the captain", () => {
+    expect(captainNotices({ plan: seed, resolved: resolvePlan(seed, []), lookup })).toEqual([]);
+    expect(captainNotices({ plan: { ...sold, cap: 237, vice: 449 }, resolved: r, lookup: lk })).toEqual([]);
+  });
+});
+
+describe("chipSwitchWarning", () => {
+  it("warns before a wildcard switch throws away decisions, not on a fresh plan", () => {
+    expect(chipSwitchWarning(seed, seed, "wildcard")).toBeNull();
+    expect(chipSwitchWarning({ ...seed, transfer: "roll" }, seed, "wildcard")).toMatch(/^Wildcard replaces your squad/);
+    expect(chipSwitchWarning({ ...seed, transfer: "roll" }, seed, "bench_boost")).toBeNull();
+    const wc: GwPlan = { ...seed, chip: "wildcard", wildcardSquad: [SAMPLE_SQUAD.starting_xi[0]] };
+    expect(chipSwitchWarning(wc, seed, "none")).toMatch(/^Leaving Wildcard/);
+    expect(chipSwitchWarning(wc, seed, "wildcard")).toBeNull();
+  });
+});
+
+describe("footerFor with a wildcard", () => {
+  it("does not ask for make/roll once the wildcard draft is in", () => {
+    const wc: GwPlan = { ...seed, chip: "wildcard", wildcardSquad: [SAMPLE_SQUAD.starting_xi[0]] };
+    expect(footerFor({ step: "transfers", plan: wc, decisions: dec(), warnings: [], gw: 29 }).disabled).toBe(false);
+    expect(footerFor({ step: "confirm", plan: wc, decisions: dec(), warnings: [], gw: 29 }).disabled).toBe(false);
   });
 });

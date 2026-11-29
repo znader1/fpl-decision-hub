@@ -31,8 +31,8 @@ describe("StepChips", () => {
     const onSelect = vi.fn();
     render(<StepChips decisions={decisions} step="captain" onSelect={onSelect} />);
     const chips = screen.getAllByRole("button");
-    expect(chips.map((c) => c.textContent)).toEqual(["Squad", "Transfers", "! Captain", "✓ Bench", "✓ Chip", "Review"]);
-    expect(chips[2].getAttribute("aria-current")).toBe("step");
+    expect(chips.map((c) => c.textContent)).toEqual(["Squad", "✓ Chip", "Transfers", "! Captain", "✓ Bench", "Review"]);
+    expect(chips[3].getAttribute("aria-current")).toBe("step");
     fireEvent.click(chips[5]);
     expect(onSelect).toHaveBeenCalledWith("confirm");
   });
