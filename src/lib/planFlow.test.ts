@@ -412,7 +412,13 @@ describe("showChipNudge", () => {
 
 describe("captainNotices", () => {
   const lk = { ...lookup, 9001: { ...lookup[449], web_name: "NewCap", xpts: 6.2 } };
-  const sold: GwPlan = { ...seed, transfer: "make", cap: 9001, vice: 237, armband: { cap: 9001, vice: 237, prevCap: 449, prevVice: 237 } };
+  const sold: GwPlan = {
+    ...seed,
+    transfer: "make",
+    cap: 9001,
+    vice: 237,
+    armband: { sells: [449], capSold: true, viceSold: false, cap: 9001, vice: 237, prevCap: 449, prevVice: 237 },
+  };
   const r = resolvePlan(sold, []);
 
   it("says the sold captain's armband moved", () => {
@@ -433,6 +439,12 @@ describe("captainNotices", () => {
     expect(n).toHaveLength(1);
     expect(n[0].text).toMatch(/^Triple Captain is on .+: it adds/);
     expect(n[0].dropTripleCaptain).toBeUndefined();
+  });
+
+  it("names the sale even when the buy took the armband (same slot)", () => {
+    const own: GwPlan = { ...sold, cap: 449, armband: { ...sold.armband!, cap: 449 } };
+    const n = captainNotices({ plan: own, resolved: { ...r, cap: 9001 }, lookup: lk });
+    expect(n[0].text).toMatch(/sold, armband moved to NewCap\./);
   });
 
   it("says nothing on a plain plan, or once the user re-picked the captain", () => {

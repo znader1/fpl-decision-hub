@@ -21,14 +21,26 @@ interface TransfersStepProps {
   /** Horizon the moves are judged over; with a handler the step shows a 1/2/3/5 GW control. */
   horizonGws?: number;
   onHorizonChange?: (horizonGws: number) => void;
-  /** The plan plays Wildcard: its draft's changes replace the make/roll choice. */
-  wildcard?: { out: string[]; in: string[] } | null;
+  /** The plan plays Wildcard: its draft's changes replace the make/roll choice
+   *  ("pending" while the draft is still being built). */
+  wildcard?: { out: string[]; in: string[] } | "pending" | null;
 }
 
 const HORIZON_CHOICES = [1, 2, 3, 5];
 
 /** Step 1: "Make the move" (the verdict's moves) vs "Roll the transfer", as two radio cards. */
 export function TransfersStep({ options, value, pick = null, onPick, loading = false, onRun = () => {}, error, horizonGws, onHorizonChange, wildcard = null }: TransfersStepProps) {
+  if (wildcard === "pending") {
+    return (
+      <RunPickCard
+        idle="Wildcard is on. Build its draft to see your free transfers."
+        working="Building your wildcard draft…"
+        loading={loading}
+        error={error}
+        onRun={onRun}
+      />
+    );
+  }
   if (wildcard) return <WildcardTransfers out={wildcard.out} inn={wildcard.in} />;
   const horizonControl = onHorizonChange ? (
     <div role="group" aria-label="Judge moves over" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

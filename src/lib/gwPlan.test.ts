@@ -27,6 +27,8 @@ import {
   isNewWildcardDraft,
   wildcardSquadView,
   moveArmband,
+  reconcileArmband,
+  armbandPick,
   transfersDecided,
   wildcardMoves,
   type GwPlan,
@@ -631,6 +633,33 @@ describe("armband after a sale", () => {
   it("moves only the vice when the vice is sold", () => {
     const viceSale = [{ ...capSale[0], sell: { id: 6, name: "P6", team: "AAA", price: 6 } }];
     expect(moveArmband(seed, viceSale, lookup)).toMatchObject({ cap: 5, vice: 9 });
+  });
+
+  it("lets the buy win the armband when he projects best, and still records the sale", () => {
+    const star = { ...lookup, 97: mkPlayer(97, "MID", 9) };
+    expect(moveArmband(seed, capSale, star)).toMatchObject({ cap: 5, vice: 6, armband: { capSold: true, prevCap: 5 } });
+    expect(resolvePlan({ ...seed, transfer: "make", cap: 5 }, capSale).cap).toBe(97);
+  });
+
+  it("follows a rerun that changes the moves", () => {
+    const other = makeMoves(rec(detail())); // sells 11, not the captain
+    const made = { ...seed, ...transferChoicePatch(seed, "make", capSale, lookup) };
+    // The captain is no longer sold: the armband goes back and the record clears.
+    expect(reconcileArmband(made, other, lookup)).toEqual({ cap: 5, vice: 6, armband: null });
+    // Now a rerun sells him: the armband moves.
+    const plain = { ...seed, transfer: "make" as const };
+    expect(reconcileArmband(plain, capSale, lookup)).toMatchObject({ cap: 6, vice: 9, armband: { capSold: true } });
+    // Same moves as the record: nothing to do.
+    expect(reconcileArmband(made, capSale, lookup)).toBeNull();
+    expect(reconcileArmband({ ...seed, transfer: "make" }, other, lookup)).toBeNull();
+  });
+
+  it("keeps the user's own pick of the buy: no move on the next reconcile", () => {
+    const plain = { ...seed, transfer: "make" as const };
+    const picked = { ...plain, ...armbandPick(plain, "cap", 5, capSale) }; // 5 = the buy's slot
+    expect(picked.armband).toMatchObject({ capSold: false, viceSold: false, sells: [5] });
+    expect(reconcileArmband(picked, capSale, lookup)).toBeNull();
+    expect(armbandPick(seed, "cap", 9, [])).toEqual({ cap: 9, vice: 6 });
   });
 
   it("leaves the armband alone when neither is sold or nothing is projected", () => {

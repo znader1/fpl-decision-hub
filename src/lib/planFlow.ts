@@ -193,10 +193,10 @@ export function captainNotices(args: {
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
   const notices: CaptainNotice[] = [];
   const a = plan.transfer === "make" ? plan.armband : null;
-  const capSold = Boolean(a && a.prevCap !== a.cap && plan.cap === a.cap);
+  const capSold = Boolean(a && a.capSold && plan.cap === a.cap);
   if (a && capSold) {
     notices.push({ text: `Captain ${name(a.prevCap)} sold, armband moved to ${name(r.cap)}. Change it below if you prefer someone else.`, tone: "warning" });
-  } else if (a && a.prevVice !== a.vice && plan.vice === a.vice) {
+  } else if (a && a.viceSold && plan.vice === a.vice) {
     notices.push({ text: `Vice-captain ${name(a.prevVice)} sold, vice moved to ${name(r.vice)}.`, tone: "info" });
   }
   if (plan.chip === "triple_captain") {

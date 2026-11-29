@@ -20,6 +20,8 @@ import {
   swapCheck,
   swapPlayers,
   reconcilePromotion,
+  reconcileArmband,
+  armbandPick,
   wildcardMoves,
   suggestedBench,
   transferPickPatch,
@@ -664,6 +666,7 @@ const Index = () => {
     [plan, resolvedPlan, playerLookup, chipPlanQuery.data],
   );
   const wildcardTransfers = useMemo(() => {
+    if (plan?.chip === "wildcard" && !plan.wildcardSquad?.length) return "pending" as const;
     const wc = plan && basePlan ? wildcardMoves(plan, basePlan) : null;
     if (!wc) return null;
     const name = (id: number) => playerLookup[id]?.web_name ?? `#${id}`;
@@ -672,11 +675,8 @@ const Index = () => {
   const deadlineRemaining = useCountdown(nextEventQuery.data?.deadline_time_utc);
   const countdownText = deadlineRemaining !== null && deadlineRemaining > 0 ? formatCountdown(deadlineRemaining) : "";
 
-  const makeCaptain = (id: number) => {
-    const pid = toPlanId(id, planMoves);
-    setPlan((p) => ({ cap: pid, vice: p.vice === pid ? p.cap : p.vice }));
-  };
-  const makeVice = (id: number) => setPlan({ vice: toPlanId(id, planMoves) });
+  const makeCaptain = (id: number) => setPlan((p) => armbandPick(p, "cap", toPlanId(id, planMoves), planMoves));
+  const makeVice = (id: number) => setPlan((p) => armbandPick(p, "vice", toPlanId(id, planMoves), planMoves));
   const changeGoal = (g: CaptainGoal) => setCaptainGoal(g);
 
   const armSwap = (id: number | null) => {
@@ -718,7 +718,7 @@ const Index = () => {
       setPlan((p) => transferPickPatch(p, p.transfer, null, planRec, playerLookup));
       return;
     }
-    const patch = reconcilePromotion(plan, planMoves, playerLookup);
+    const patch = reconcilePromotion(plan, planMoves, playerLookup) ?? reconcileArmband(plan, planMoves, playerLookup);
     if (patch) setPlan(patch);
   }, [plan, planRec, planMoves, playerLookup, setPlan]);
   const benchSuggestion = useMemo(() => {
