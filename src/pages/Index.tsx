@@ -59,6 +59,7 @@ import { StepChips } from "@/components/plan/StepChips";
 import { StepHeader } from "@/components/plan/StepHeader";
 import { RunPickCard } from "@/components/plan/RunPickCard";
 import { SavedStrip } from "@/components/plan/SavedStrip";
+import { WildcardDraftStrip } from "@/components/plan/WildcardDraftStrip";
 import { PlanFooter } from "@/components/plan/PlanFooter";
 import { TransfersStep } from "@/components/plan/TransfersStep";
 import { CaptainStep } from "@/components/plan/CaptainStep";
@@ -774,10 +775,18 @@ const Index = () => {
     () => (plan && resolvedPlan && latestSquad ? planToTeam(latestSquad, resolvedPlan, playerLookup) : undefined),
     [plan, resolvedPlan, latestSquad, playerLookup],
   );
+  // The plan plays the Wildcard and the pitch is on its gameweek: the plan view
+  // is the draft (or the current squad while it builds), so the ZN Pick tab,
+  // which holds the same fifteen, is hidden and the strip says what is shown.
+  const wildcardOnPitch = plan?.chip === "wildcard" && Boolean(planTeam);
+  const wildcardDraftReady = wildcardOnPitch && Boolean(plan?.wildcardSquad?.length);
+  useEffect(() => {
+    if (wildcardOnPitch && pitchMode === "recommendation") setPitchMode("squad");
+  }, [wildcardOnPitch, pitchMode]);
   const activeTeam = useMemo(() => {
-    if (pitchMode === "recommendation" && activeRecommendation) return activeRecommendation;
+    if (pitchMode === "recommendation" && activeRecommendation && !wildcardOnPitch) return activeRecommendation;
     return planTeam ?? squadQuery.data;
-  }, [pitchMode, activeRecommendation, planTeam, squadQuery.data]);
+  }, [pitchMode, activeRecommendation, planTeam, squadQuery.data, wildcardOnPitch]);
 
   const activeError =
     pitchMode === "recommendation"
@@ -1245,7 +1254,7 @@ const Index = () => {
                   />
                 </div>
               )}
-              {step === "chip" && plan && <ChipStep options={chipOpts} value={plan.chip} onPick={handlePickChip} />}
+              {step === "chip" && plan && <ChipStep options={chipOpts} value={plan.chip} onPick={handlePickChip} wildcardPreset={readStoredPreset()} />}
               {step === "confirm" && plan && benchTeam && (
                 // The squad as planned — XI, bench order, armbands, buys — so the
                 // last screen shows exactly what to set in the FPL app.
@@ -1320,6 +1329,18 @@ const Index = () => {
             <SavedStrip gw={deadlineGw} />
           </div>
         )}
+        {wildcardOnPitch && (
+          <div className="mx-auto w-full max-w-5xl px-4 pt-4">
+            <WildcardDraftStrip
+              state={wildcardDraftReady ? "ready" : recommendationMutation.isPending ? "building" : "missing"}
+              preset={readStoredPreset()}
+              changes={wildcardTransfers && wildcardTransfers !== "pending" ? wildcardTransfers.in.length : undefined}
+              error={recommendErrorMessage}
+              onSeeChanges={() => goStep("transfers")}
+              onBuild={runWildcardDraft}
+            />
+          </div>
+        )}
         {/* No checklist strip on phones: the step chips under the navbar already
             carry the ✓ per decision, and the squad has to show in the first screen. */}
         {identityCheck.status === "rolled-over" && (
@@ -1354,7 +1375,8 @@ const Index = () => {
           fixturesByTeam={fixturesByTeam}
           pitchMode={pitchMode}
           onPitchModeChange={setPitchMode}
-          squadLabel={planTeam ? "Your plan" : "Squad"}
+          squadLabel={wildcardDraftReady ? "Wildcard draft" : wildcardOnPitch ? "Current squad" : planTeam ? "Your plan" : "Squad"}
+          hideRecommendationTab={wildcardOnPitch}
           incoming={activeTeam === planTeam && resolvedPlan ? resolvedPlan.incoming : undefined}
           hasRecommendation={Boolean(recommendationMutation.data)}
           isLiveGw={isLiveGw}

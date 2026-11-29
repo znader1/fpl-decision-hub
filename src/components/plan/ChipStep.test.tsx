@@ -21,4 +21,9 @@ describe("ChipStep", () => {
     fireEvent.click(link);
     expect(onPick).not.toHaveBeenCalled();
   });
+
+  it("names the squad style the wildcard draft is built with", () => {
+    render(<ChipStep options={options} value={null} onPick={() => {}} wildcardPreset="gems" />);
+    expect(screen.getByText("Gems")).toBeTruthy();
+  });
 });
