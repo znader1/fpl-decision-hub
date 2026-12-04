@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { StepChips } from "./StepChips";
 import { PlanFooter } from "./PlanFooter";
 import { TransfersStep } from "./TransfersStep";
@@ -136,6 +137,28 @@ describe("TransfersStep", () => {
     rerender(<TransfersStep options={tOpts} value="make" pick={{ sell: 3, buy: 4 }} onPick={onPick} />);
     expect(screen.getByRole("radio", { name: "Make Gordon to Rogers instead" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "Make the move" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows the Planner moves as the plan's transfer, unchecks ZN Pick's card, and can remove them", () => {
+    const onClear = vi.fn();
+    const custom = {
+      moves: [{ sell: { id: 9, name: "Isak", team: "NEW", price: 8 }, buy: { id: 7, name: "Wissa", team: "NEW", price: 6 }, this_gw_gain: 1, horizon_gain: 6.2 }],
+      hitCost: 4,
+      horizonGws: 6,
+    };
+    render(
+      <MemoryRouter>
+        <TransfersStep options={tOpts} value="make" onPick={() => {}} custom={custom} onClearCustom={onClear} />
+      </MemoryRouter>,
+    );
+    const card = screen.getByTestId("planner-moves");
+    expect(card.textContent).toMatch(/Isak \(NEW\) → Wissa \(NEW\)/);
+    expect(card.textContent).toContain("+2.2");
+    expect(card.textContent).toContain("xPts over 6 GWs after the −4 hit");
+    expect(within(card).getByRole("link", { name: "Change them in the Planner" }).getAttribute("href")).toBe("/app/fixtures");
+    expect(screen.getByRole("radio", { name: "Make the move" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(card).getByRole("button", { name: "Remove from my plan" }));
+    expect(onClear).toHaveBeenCalled();
   });
 
   it("marks the chosen card checked and disables Make when there is no move", () => {

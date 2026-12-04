@@ -10,6 +10,7 @@ import {
   squadWithSwaps,
   swapCandidates,
   swapSummary,
+  toCustomMoves,
   validSwaps,
 } from "./plannerSwaps";
 import type { FixtureDifficultyResponse, FplSquad, PoolPlayer } from "./fplAssistantApi";
@@ -165,5 +166,31 @@ describe("parseStoredSwaps", () => {
     expect(parseStoredSwaps('[{"outId":1,"inId":2},{"outId":"x"}]')).toEqual([{ outId: 1, inId: 2 }]);
     expect(parseStoredSwaps("nope")).toEqual([]);
     expect(parseStoredSwaps(null)).toEqual([]);
+  });
+});
+
+describe("toCustomMoves", () => {
+  it("turns swaps into plan moves with this-GW and horizon gains from the pool", () => {
+    const pool = new Map([
+      [1, pp(1, { web_name: "Saka", team_short: "ARS", price_m: 10, xpts: { "14": 5, "15": 4, "16": 9 } })],
+      [9, pp(9, { web_name: "Semenyo", team_short: "BOU", price_m: 7.5, xpts: { "14": 6.5, "15": 6, "16": 1 } })],
+    ]);
+    const ticker = {
+      gws, easiest_runs: [], hardest_runs: [],
+      teams: [{ team_id: 1, team_short: "BOU", avg_difficulty: 2, sum_difficulty: 6, n_fixtures: 3, band: "easy", color: "",
+        gws: { "14": { opponents: [{ opp_id: 2, opp_short: "WHU", home: true, difficulty: 2, band: "easy", color: "" }], difficulty: 2, count: 1, blank: false } } }],
+    } as unknown as FixtureDifficultyResponse;
+    const out = toCustomMoves([{ outId: 1, inId: 9 }, { outId: 2, inId: 3 }], pool, ticker, gws, 2, 4);
+    expect(out.hitCost).toBe(4);
+    expect(out.horizonGws).toBe(2);
+    expect(out.moves).toHaveLength(1); // the swap whose players aren't in the pool is dropped
+    expect(out.moves[0]).toMatchObject({
+      position: "MID",
+      sell: { id: 1, name: "Saka", team: "ARS", price: 10, xpts: 5 },
+      buy: { id: 9, name: "Semenyo", team: "BOU", price: 7.5, xpts: 6.5, next_fixtures: "H-WHU(D2)" },
+      this_gw_gain: 1.5,
+      horizon_gain: 3.5,
+    });
+    expect(out.moves[0].sell.next_fixtures).toBeUndefined();
   });
 });

@@ -49,6 +49,11 @@ export interface GwPlan {
   /** A runner-up ("Also considered") the user chose over ZN Pick's move; "make"
    *  applies it instead of the verdict's moves. Null / absent = ZN Pick's move. */
   pick?: { sell: number; buy: number } | null;
+  /** The user's own moves, brought over from the Fixture Planner's trial swaps
+   *  ("Use in my plan"). While set, "make" applies these instead of ZN Pick's
+   *  or a runner-up; `hitCost` is what they cost on the free transfers the
+   *  Planner saw. Choosing any card on the Transfers step clears it. */
+  custom?: CustomMoves | null;
   /** While the plan plays Wildcard: the draft's 15 records, so the saved plan can
    *  show the draft (names, fixtures, xPts) after a reload without rerunning ZN
    *  Pick. xi/bench/cap/vice hold the draft's lineup; `base` keeps the real squad. */
@@ -58,6 +63,13 @@ export interface GwPlan {
    *  left, or the user's own pick of a buy (both false). Plan ids. Leaving
    *  "make" gives the old armband back if untouched. */
   armband?: Armband | null;
+}
+
+export interface CustomMoves {
+  moves: FplTransferVerdictMove[];
+  hitCost: number;
+  /** GWs the moves' `horizon_gain` covers (the Planner's horizon). */
+  horizonGws: number;
 }
 
 export interface Armband {
@@ -334,7 +346,13 @@ export function suggestedBench(bench: number[], xptsOf: (planId: number) => numb
 
 /** The moves "Make the move" applies: the verdict's on spend, the rejected walk's
  *  on roll, or the one runner-up the user picked instead. */
-export function makeMoves(rec: FplTeamRecommendation | undefined, pick?: GwPlan["pick"]): FplTransferVerdictMove[] {
+export function makeMoves(
+  rec: FplTeamRecommendation | undefined,
+  pick?: GwPlan["pick"],
+  custom?: GwPlan["custom"],
+): FplTransferVerdictMove[] {
+  // The user's own Planner moves need no recommendation at all.
+  if (custom?.moves.length) return custom.moves;
   const d = rec?.transfer_plan_horizon?.verdict_detail;
   if (!d) return [];
   if (pick) {
@@ -354,6 +372,7 @@ export function pickIsStale(plan: GwPlan, rec: FplTeamRecommendation | undefined
 
 /** The hit a "make" plan pays: the verdict's own, or −4 for a runner-up with no FT left. */
 export function planHitCost(plan: GwPlan, rec: FplTeamRecommendation | undefined): number {
+  if (plan.custom?.moves.length) return plan.custom.hitCost;
   const d = rec?.transfer_plan_horizon?.verdict_detail;
   if (!d) return 0;
   return plan.pick ? (d.ft_before === 0 ? 4 : 0) : d.hit_cost;
@@ -373,7 +392,17 @@ export function transferPickPatch(
 ): Partial<GwPlan> {
   const cleared = { ...plan, ...transferChoicePatch(plan, null, [], lookup) };
   const nextPick = choice === "make" ? pick ?? null : null;
-  return { ...transferChoicePatch(cleared, choice, makeMoves(rec, nextPick), lookup), pick: nextPick };
+  return { ...transferChoicePatch(cleared, choice, makeMoves(rec, nextPick), lookup), pick: nextPick, custom: null };
+}
+
+/**
+ * The plan patch for "Use in my plan" on the Fixture Planner: the user's own
+ * moves become the plan's transfer ("make"), replacing ZN Pick's move or a
+ * runner-up. Promotion and armband follow the same rules as any "make".
+ */
+export function customMovesPatch(plan: GwPlan, custom: CustomMoves, lookup: PlayerLookup): Partial<GwPlan> {
+  const cleared = { ...plan, ...transferChoicePatch(plan, null, [], lookup) };
+  return { ...transferChoicePatch(cleared, "make", custom.moves, lookup), pick: null, custom };
 }
 
 export interface ResolvedPlan {
@@ -420,7 +449,7 @@ const idSet = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
 export function adoptWildcardDraft(rec: FplSquad): Partial<GwPlan> | null {
   if ((rec.starting_xi?.length ?? 0) !== 11 || (rec.bench?.length ?? 0) !== 4) return null;
   const { xi, bench, cap, vice } = seedPlan(rec);
-  return { xi, bench, cap, vice, transfer: null, promoted: null, pick: null, armband: null, reviewed: {}, wildcardSquad: [...rec.starting_xi, ...rec.bench] };
+  return { xi, bench, cap, vice, transfer: null, promoted: null, pick: null, custom: null, armband: null, reviewed: {}, wildcardSquad: [...rec.starting_xi, ...rec.bench] };
 }
 
 /** The draft holds other players than the plan (a new draft, not a lineup edit). */
@@ -466,6 +495,7 @@ export function buildPlayerLookup(
   squad: FplSquad | undefined,
   rec: FplTeamRecommendation | undefined,
   wildcardSquad?: FplTeamRecommendationPlayer[] | null,
+  custom?: CustomMoves | null,
 ): PlayerLookup {
   const out: PlayerLookup = {};
   const add = (players: FplTeamRecommendationPlayer[] | undefined | null) => {
@@ -484,7 +514,7 @@ export function buildPlayerLookup(
     for (const p of [...rec.squad_with_transfers.starting_xi, ...rec.squad_with_transfers.bench]) if (!out[p.player_id]) out[p.player_id] = p;
   }
   const d = rec?.transfer_plan_horizon?.verdict_detail;
-  for (const m of [...makeMoves(rec), ...(d?.runner_ups ?? [])]) {
+  for (const m of [...(custom?.moves ?? []), ...makeMoves(rec), ...(d?.runner_ups ?? [])]) {
     if (out[m.buy.id]) continue;
     const seller = out[m.sell.id];
     out[m.buy.id] = {

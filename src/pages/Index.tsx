@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { percentileFromQuantiles } from "@/lib/fieldPercentile";
 import { CommandRail } from "@/components/CommandRail";
 import { deriveWeekDecisions } from "@/lib/weekDecisions";
@@ -8,6 +8,7 @@ import { GwPlanValueProvider, useGwPlanStore } from "@/contexts/GwPlanContext";
 import {
   adoptWildcardDraft,
   buildPlayerLookup,
+  customMovesPatch,
   dropWildcardDraft,
   isNewWildcardDraft,
   buildTodo,
@@ -32,6 +33,7 @@ import {
   type PlanStep,
   znLineup,
   znLineupPatch,
+  type CustomMoves,
 } from "@/lib/gwPlan";
 import { planToTeam } from "@/lib/planTeam";
 import {
@@ -569,16 +571,17 @@ const Index = () => {
   }, [stepStrategy, planLoaded]);
   // A saved (locked) plan isn't rewritten by the stale-pick effect; read past a stale pick here too.
   const planPick = plan && !pickIsStale(plan, planRec) ? plan.pick ?? null : null;
-  const planMoves = useMemo(() => makeMoves(planRec, planPick), [planRec, planPick]);
+  const planCustom = plan?.custom ?? null;
+  const planMoves = useMemo(() => makeMoves(planRec, planPick, planCustom), [planRec, planPick, planCustom]);
   const planWildcardSquad = plan?.wildcardSquad;
   const playerLookup = useMemo(
-    () => buildPlayerLookup(latestSquad ?? squadQuery.data, planRec, planWildcardSquad),
-    [latestSquad, squadQuery.data, planRec, planWildcardSquad],
+    () => buildPlayerLookup(latestSquad ?? squadQuery.data, planRec, planWildcardSquad, planCustom),
+    [latestSquad, squadQuery.data, planRec, planWildcardSquad, planCustom],
   );
   const resolvedPlan = useMemo(() => (plan ? resolvePlan(plan, planMoves, playerLookup) : null), [plan, planMoves, playerLookup]);
   // Derived, never stored: "make" applies the verdict's moves, nothing else does.
   // The backend's step squads follow ZN Pick's moves, so a picked runner-up uses none.
-  const appliedTransferCount = plan?.transfer === "make" && !planPick ? planMoves.length : 0;
+  const appliedTransferCount = plan?.transfer === "make" && !planPick && !planCustom ? planMoves.length : 0;
   const { canUseWildcardDrafter } = useEntitlement();
   const chipOpts = useMemo(
     () =>
@@ -623,6 +626,19 @@ const Index = () => {
   const { step: stepParam } = useParams();
   const step: PlanStep = isPlanStep(stepParam) ? stepParam : "squad";
   const navigate = useNavigate();
+  const location = useLocation();
+  // "Use in my plan" on the Fixture Planner: its trial swaps arrive as router
+  // state and become the plan's transfer once the plan for that GW is loaded.
+  // Not on a wildcard plan (the draft is its transfers).
+  const plannerHandoff = (location.state as { plannerMoves?: { gw: number; custom: CustomMoves } } | null)?.plannerMoves;
+  useEffect(() => {
+    if (!plannerHandoff || !plan || plannerHandoff.gw !== deadlineGw) return;
+    if (!plan.wildcardSquad?.length) {
+      const lookup = buildPlayerLookup(latestSquad ?? squadQuery.data, planRec, null, plannerHandoff.custom);
+      setPlan((p) => customMovesPatch(p, plannerHandoff.custom, lookup));
+    }
+    navigate(location.pathname, { replace: true, state: null });
+  }, [plannerHandoff, plan, deadlineGw, latestSquad, squadQuery.data, planRec, setPlan, navigate, location.pathname]);
   const goStep = (s: PlanStep) => {
     setSwapSelection(null);
     setBenchMessage(null);
@@ -1221,6 +1237,8 @@ const Index = () => {
                   onRun={rerunPick}
                   horizonGws={horizonGws}
                   wildcard={wildcardTransfers}
+                  custom={planCustom}
+                  onClearCustom={() => setPlan((p) => transferPickPatch(p, null, null, planRec, playerLookup))}
                   onHorizonChange={(h) => {
                     // A 1-GW horizon judges this week alone (an injured starter
                     // out for one match is a real move); the rerun uses it.

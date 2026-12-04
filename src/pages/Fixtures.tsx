@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { CalendarCheck, CalendarRange, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -22,6 +22,7 @@ import {
   squadWithSwaps,
   swapStorageKey,
   swapSummary,
+  toCustomMoves,
   validSwaps,
   type PlannerSwap,
   type SwapSummary,
@@ -159,7 +160,20 @@ function AllTeamsTicker({ data }: { data: FixtureDifficultyResponse }) {
 
 /* ── Trial swaps summary ───────────────────────────────────────────────────── */
 
-function SwapSummaryBar({ summary, horizon, wildcard, onReset }: { summary: SwapSummary; horizon: number; wildcard: boolean; onReset: () => void }) {
+function SwapSummaryBar({
+  summary,
+  horizon,
+  wildcard,
+  onReset,
+  onUse,
+}: {
+  summary: SwapSummary;
+  horizon: number;
+  wildcard: boolean;
+  onReset: () => void;
+  /** "Use in my plan": absent on the wildcard view (the draft is its transfers). */
+  onUse?: () => void;
+}) {
   const { count, bankAfterM, freeTransfers, hits, hitCost, gain, net } = summary;
   const overBudget = bankAfterM !== null && bankAfterM < 0;
   const parts: string[] = [`${count} trial transfer${count === 1 ? "" : "s"}`];
@@ -186,9 +200,16 @@ function SwapSummaryBar({ summary, horizon, wildcard, onReset }: { summary: Swap
           </div>
         )}
       </div>
-      <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" onClick={onReset}>
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
-      </Button>
+      <div className="flex shrink-0 items-center gap-2">
+        {onUse && (
+          <Button size="sm" className="h-7 gap-1 px-2.5 text-xs" onClick={onUse} disabled={overBudget}>
+            <CalendarCheck className="h-3.5 w-3.5" aria-hidden /> Use in my plan
+          </Button>
+        )}
+        <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" onClick={onReset}>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
+        </Button>
+      </div>
     </div>
   );
 }
@@ -200,6 +221,7 @@ const Fixtures = () => {
   const { profile } = useProfile();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const horizon = parseHorizon(searchParams.get("h"));
   const setHorizon = (h: Horizon) => {
     const next = new URLSearchParams(searchParams);
@@ -460,7 +482,20 @@ const Fixtures = () => {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <Card className="overflow-x-auto p-4">
               {swaps.length > 0 && (
-                <SwapSummaryBar summary={summary} horizon={horizon} wildcard={onWildcard} onReset={() => setSwaps([])} />
+                <SwapSummaryBar
+                  summary={summary}
+                  horizon={horizon}
+                  wildcard={onWildcard}
+                  onReset={() => setSwaps([])}
+                  onUse={
+                    onWildcard || gw === null
+                      ? undefined
+                      : () =>
+                          navigate("/app/plan/transfers", {
+                            state: { plannerMoves: { gw, custom: toCustomMoves(swaps, poolById, tickerQuery.data, gws, horizon, summary.hitCost) } },
+                          })
+                  }
+                />
               )}
               {poolQuery.isError && (
                 <p className="mb-2 text-[11px] text-muted-foreground">

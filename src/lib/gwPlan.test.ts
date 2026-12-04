@@ -31,6 +31,7 @@ import {
   armbandPick,
   transfersDecided,
   wildcardMoves,
+  customMovesPatch,
   type GwPlan,
 } from "./gwPlan";
 import { planToTeam } from "./planTeam";
@@ -739,5 +740,38 @@ describe("znLineup (ZN Pick's eleven for the plan's fifteen)", () => {
     const patch = znLineupPatch(made, zn, moves, lookup);
     expect(patch.xi).toContain(11);
     expect(patch.xi).not.toContain(99);
+  });
+});
+
+describe("Planner moves (Use in my plan)", () => {
+  const custom = {
+    moves: [{ position: "FWD", sell: { id: 11, name: "P11", team: "AAA", price: 6 }, buy: { id: 77, name: "Wissa", team: "NEW", price: 6, xpts: 6.5 }, this_gw_gain: 2.5, horizon_gain: 5 }],
+    hitCost: 0,
+    horizonGws: 6,
+  };
+
+  it("are the moves 'make' applies, ahead of ZN Pick's and a picked runner-up, with or without a recommendation", () => {
+    expect(makeMoves(rec(detail()), { sell: 3, buy: 4 }, custom)).toBe(custom.moves);
+    expect(makeMoves(undefined, null, custom)).toBe(custom.moves);
+    expect(makeMoves(rec(detail()), null, { ...custom, moves: [] })[0].buy.name).toBe("Solanke");
+  });
+
+  it("become the plan's transfer, and picking any card clears them", () => {
+    const plan = seedPlan(SQUAD);
+    const lookup = buildPlayerLookup(SQUAD, undefined, null, custom);
+    expect(lookup[77]).toMatchObject({ web_name: "Wissa", pos: "FWD", team_short: "NEW", xpts: 6.5 });
+    const made = { ...plan, ...customMovesPatch({ ...plan, pick: { sell: 3, buy: 4 } }, custom, lookup) };
+    expect(made).toMatchObject({ transfer: "make", pick: null, custom });
+    expect(resolvePlan(made, makeMoves(undefined, made.pick, made.custom), lookup).xi).toContain(77);
+    expect(planHitCost({ ...made, custom: { ...custom, hitCost: 4 } }, rec(detail()))).toBe(4);
+    const back = { ...made, ...transferPickPatch(made, "make", null, rec(detail()), lookup) };
+    expect(back.custom).toBeNull();
+    expect(makeMoves(rec(detail()), back.pick, back.custom)[0].buy.name).toBe("Solanke");
+  });
+
+  it("survive a save and reload", () => {
+    const plan = { ...seedPlan(SQUAD), transfer: "make" as const, custom };
+    const raw = JSON.stringify({ plan, base: seedPlan(SQUAD), updatedAt: "2026-12-04T22:00:00Z" });
+    expect(parseStoredPlan(raw)?.plan.custom).toEqual(custom);
   });
 });
