@@ -1,9 +1,10 @@
+import { useEffect, useState } from "react";
 import { Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { CHIP_LABELS, type FplChipStrategy } from "@/lib/fplAssistantApi";
+import { CHIP_LABELS, type ChipName, type FplChipStrategy } from "@/lib/fplAssistantApi";
 import {
   Select,
   SelectContent,
@@ -22,18 +23,22 @@ const CHIP_OPTIONS: Array<{ value: FplChipStrategy; label: string }> = [
 
 export interface ParameterFormProps {
   entryId: number;
-  onEntryIdChange: (entryId: number) => void;
+  /** Called with what the user typed, on Enter or when the box loses focus
+   *  (never per keystroke: each call saves the id to the profile). Resolves to
+   *  an error to show, or null once the id is in use. */
+  onEntryIdSubmit: (raw: string) => Promise<string | null>;
   horizonGws: number;
   onHorizonGwsChange: (horizonGws: number) => void;
   chipStrategy: FplChipStrategy;
+  /** The chip the GW plan plays (Chip step). Shown in place of the strategy
+   *  when set, so Bench Boost / Triple Captain don't read "No chip". */
+  planChip?: "none" | ChipName | null;
   /** Opens the Chip step; the chip is shown here, never picked here. */
   onOpenChipStep?: () => void;
   differential: boolean;
   onDifferentialChange: (differential: boolean) => void;
   prioritizeInjured: boolean;
   onPrioritizeInjuredChange: (prioritizeInjured: boolean) => void;
-  includeTransfers: boolean;
-  onIncludeTransfersChange: (includeTransfers: boolean) => void;
   canRecommend: boolean;
   isRecommending: boolean;
   onRecommend: () => void;
@@ -46,10 +51,9 @@ export interface ParameterFormProps {
 
 export const ParameterForm = (props: ParameterFormProps) => {
   const {
-    entryId, onEntryIdChange, horizonGws, onHorizonGwsChange,
-    chipStrategy, onOpenChipStep, differential, onDifferentialChange,
+    entryId, onEntryIdSubmit, horizonGws, onHorizonGwsChange,
+    chipStrategy, planChip, onOpenChipStep, differential, onDifferentialChange,
     prioritizeInjured, onPrioritizeInjuredChange,
-    includeTransfers, onIncludeTransfersChange,
     canRecommend, isRecommending, onRecommend, recommendErrorMessage,
     isLiveGw = false, planGw, maxHorizon = 6,
   } = props;
@@ -61,7 +65,34 @@ export const ParameterForm = (props: ParameterFormProps) => {
     (_, i) => i + 1
   );
   const chipActive = chipStrategy === "wildcard" || chipStrategy === "free_hit";
-  const includeTransfersDisabled = chipActive;
+  const chipLabel =
+    planChip && planChip !== "none"
+      ? CHIP_LABELS[planChip]
+      : planChip === "none"
+        ? "No chip"
+        : CHIP_OPTIONS.find((o) => o.value === chipStrategy)?.label ?? "No chip";
+
+  // The box edits a draft; the id changes only on Enter / blur.
+  const [entryDraft, setEntryDraft] = useState(entryId ? String(entryId) : "");
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [entryBusy, setEntryBusy] = useState(false);
+  useEffect(() => {
+    setEntryDraft(entryId ? String(entryId) : "");
+  }, [entryId]);
+  const commitEntry = async () => {
+    const raw = entryDraft.trim();
+    if (raw === "" || raw === String(entryId) || entryBusy) {
+      if (raw === "") setEntryDraft(entryId ? String(entryId) : "");
+      setEntryError(null);
+      return;
+    }
+    setEntryBusy(true);
+    try {
+      setEntryError(await onEntryIdSubmit(raw));
+    } finally {
+      setEntryBusy(false);
+    }
+  };
 
   return (
     <>
@@ -73,17 +104,33 @@ export const ParameterForm = (props: ParameterFormProps) => {
           </Label>
           <Input
             id="entry-id"
-            type="number"
-            min={1}
             inputMode="numeric"
             placeholder="e.g. 588004"
-            value={entryId ? String(entryId) : ""}
-            onChange={(e) => onEntryIdChange(Number(e.target.value))}
+            value={entryDraft}
+            onChange={(e) => {
+              setEntryDraft(e.target.value);
+              setEntryError(null);
+            }}
+            onBlur={() => void commitEntry()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void commitEntry();
+              }
+            }}
+            aria-invalid={entryError ? true : undefined}
+            aria-describedby={entryError ? "entry-id-error" : undefined}
             className="bg-sidebar border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/30 h-9"
           />
-          <p className="text-[11px] text-sidebar-foreground/40 leading-relaxed">
-            Find yours on the FPL site under Points — it's in the page URL.
-          </p>
+          {entryError ? (
+            <p id="entry-id-error" role="alert" className="text-[11px] text-destructive leading-relaxed">
+              {entryError}
+            </p>
+          ) : (
+            <p className="text-[11px] text-sidebar-foreground/40 leading-relaxed">
+              {entryBusy ? "Checking…" : "Press Enter to switch team. Find yours on the FPL site under Points — it's in the page URL."}
+            </p>
+          )}
         </div>
 
         <div className="border-t border-sidebar-border" />
@@ -121,7 +168,7 @@ export const ParameterForm = (props: ParameterFormProps) => {
         <div className="space-y-1.5" data-testid="chip-summary">
           <p className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">Chip</p>
           <div className="flex items-center justify-between gap-2 text-sm text-sidebar-foreground">
-            <span>{CHIP_OPTIONS.find((o) => o.value === chipStrategy)?.label ?? "No chip"}</span>
+            <span>{chipLabel}</span>
             {onOpenChipStep && (
               <button
                 type="button"
@@ -150,25 +197,6 @@ export const ParameterForm = (props: ParameterFormProps) => {
           </div>
         )}
 
-        {/* Include transfers */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
-              Transfer suggestions
-            </p>
-            <Switch
-              checked={includeTransfers}
-              onCheckedChange={onIncludeTransfersChange}
-              disabled={includeTransfersDisabled}
-            />
-          </div>
-          <p className="text-[11px] text-sidebar-foreground/40 leading-relaxed">
-            {includeTransfersDisabled
-              ? "Disabled — chip mode builds a full squad, transfers don't apply."
-              : "Show which players to bring in and the expected point gain per move."}
-          </p>
-        </div>
-
         {/* Prioritise removing injured players */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
@@ -179,7 +207,7 @@ export const ParameterForm = (props: ParameterFormProps) => {
           </div>
           <p className="text-[11px] text-sidebar-foreground/40 leading-relaxed">
             When two moves are close, sell the doubtful player first. Turn off to see the raw
-            ranking.
+            ranking. Changing it updates ZN Pick's answer.
           </p>
         </div>
 

@@ -540,8 +540,8 @@ export function chipPick(chip: Exclude<PlanChip, null>, current: FplChipStrategy
   return { patch: { chip }, chipStrategy: null, goTo: null };
 }
 
-/** The chip nudge above the pitch. A wildcard nudge also hides once the plan
- *  already plays the wildcard (plan.chip is the source of truth, not the
+/** The chip nudge above the pitch. It also hides once the plan already plays
+ *  the nudged chip (plan.chip is the source of truth, not the
  *  persisted chip strategy). */
 export function showChipNudge(
   nudge: ChipNudge | null | undefined,
@@ -549,7 +549,9 @@ export function showChipNudge(
   planChip: PlanChip,
 ): boolean {
   if (!nudge || nudge.chip === chipStrategy) return false;
-  if (nudge.chip === "wildcard" && planChip === "wildcard") return false;
+  // The plan already plays the nudged chip (Bench Boost / Triple Captain never
+  // change the strategy, so the check above misses them).
+  if (planChip === nudge.chip) return false;
   return true;
 }
 
