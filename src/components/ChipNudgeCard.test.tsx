@@ -10,27 +10,28 @@ afterEach(cleanup);
 const nudge: ChipNudge = { chip: "bench_boost", event_id: 5, ev_gain: 7.1 };
 
 describe("ChipNudgeCard", () => {
-  it("renders chip name and EV with an apply CTA", () => {
+  it("renders chip name and EV with a link into the Chip step", () => {
     render(
-      <ChipNudgeCard nudge={nudge} activeChipStrategy="none" onApplyChip={() => {}} />
+      <ChipNudgeCard nudge={nudge} activeChipStrategy="none" onOpenChipStep={() => {}} />
     );
     expect(screen.getByText(/bench boost/i)).toBeTruthy();
     expect(screen.getByText(/\+7\.1/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /apply/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /decide in the chip step/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /apply/i })).toBeNull();
   });
 
-  it("calls onApplyChip with the chip name", () => {
-    const onApply = vi.fn();
+  it("opens the Chip step instead of applying the chip", () => {
+    const onOpen = vi.fn();
     render(
-      <ChipNudgeCard nudge={nudge} activeChipStrategy="none" onApplyChip={onApply} />
+      <ChipNudgeCard nudge={nudge} activeChipStrategy="none" onOpenChipStep={onOpen} />
     );
-    fireEvent.click(screen.getByRole("button", { name: /apply/i }));
-    expect(onApply).toHaveBeenCalledWith("bench_boost");
+    fireEvent.click(screen.getByRole("button", { name: /decide in the chip step/i }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it("renders nothing without a nudge", () => {
     const { container } = render(
-      <ChipNudgeCard nudge={null} activeChipStrategy="none" onApplyChip={() => {}} />
+      <ChipNudgeCard nudge={null} activeChipStrategy="none" onOpenChipStep={() => {}} />
     );
     expect(container.firstChild).toBeNull();
   });
@@ -40,7 +41,7 @@ describe("ChipNudgeCard", () => {
       <ChipNudgeCard
         nudge={nudge}
         activeChipStrategy="bench_boost"
-        onApplyChip={() => {}}
+        onOpenChipStep={() => {}}
       />
     );
     expect(container.firstChild).toBeNull();
@@ -51,7 +52,7 @@ describe("ChipNudgeCard", () => {
       <ChipNudgeCard
         nudge={{ chip: "triple_captain", event_id: 5, ev_gain: 6.2, wait_for_team_news: true }}
         activeChipStrategy="none"
-        onApplyChip={() => {}}
+        onOpenChipStep={() => {}}
       />
     );
     expect(screen.getByText(/wait for team news/i)).toBeTruthy();
@@ -62,7 +63,7 @@ describe("ChipNudgeCard", () => {
       <ChipNudgeCard
         nudge={{ chip: "triple_captain", event_id: 5, ev_gain: 6.2 }}
         activeChipStrategy="none"
-        onApplyChip={() => {}}
+        onOpenChipStep={() => {}}
       />
     );
     expect(screen.queryByText(/wait for team news/i)).toBeNull();
@@ -74,7 +75,7 @@ describe("ChipNudgeCard — wildcard verdict", () => {
   const renderWc = (n: ChipNudge, onApply = vi.fn()) => {
     render(
       <MemoryRouter>
-        <ChipNudgeCard nudge={n} activeChipStrategy="none" onApplyChip={onApply} />
+        <ChipNudgeCard nudge={n} activeChipStrategy="none" onOpenChipStep={onApply} />
       </MemoryRouter>,
     );
     return onApply;
@@ -102,14 +103,14 @@ describe("ChipNudgeCard — wildcard verdict", () => {
     ).toBeTruthy();
   });
 
-  it("other chips are unchanged", () => {
-    const onApply = vi.fn();
+  it("other chips open the Chip step", () => {
+    const onOpen = vi.fn();
     render(
       <MemoryRouter>
-        <ChipNudgeCard nudge={{ chip: "triple_captain", event_id: 9, ev_gain: 6 }} activeChipStrategy="none" onApplyChip={onApply} />
+        <ChipNudgeCard nudge={{ chip: "triple_captain", event_id: 9, ev_gain: 6 }} activeChipStrategy="none" onOpenChipStep={onOpen} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /apply/i }));
-    expect(onApply).toHaveBeenCalledWith("triple_captain");
+    fireEvent.click(screen.getByRole("button", { name: /decide in the chip step/i }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

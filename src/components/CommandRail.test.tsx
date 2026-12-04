@@ -19,7 +19,7 @@ const params = {
   horizonGws: 3,
   onHorizonGwsChange: vi.fn(),
   chipStrategy: "none" as const,
-  onChipStrategyChange: vi.fn(),
+  onOpenChipStep: vi.fn(),
   differential: false,
   onDifferentialChange: vi.fn(),
   prioritizeInjured: true,
@@ -39,5 +39,15 @@ describe("CommandRail", () => {
     expect(screen.queryByLabelText("Team Entry ID")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /parameters/i }));
     expect(screen.getByLabelText("Team Entry ID")).toBeTruthy();
+  });
+
+  it("shows the chip read-only and sends the change to the Chip step", () => {
+    const onOpenChipStep = vi.fn();
+    render(<CommandRail decisions={decisions} gw={29} projected={66} parameters={{ ...params, chipStrategy: "bench_boost", onOpenChipStep }} />);
+    fireEvent.click(screen.getByRole("button", { name: /parameters/i }));
+    expect(screen.getByTestId("chip-summary").textContent).toContain("Bench Boost");
+    expect(screen.queryByRole("combobox", { name: /chip/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /change in the chip step/i }));
+    expect(onOpenChipStep).toHaveBeenCalledTimes(1);
   });
 });
