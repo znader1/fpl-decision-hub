@@ -134,3 +134,20 @@ describe("deriveWeekDecisions", () => {
     expect(byKey({ ...base, chipPlan: chipPlan({}) }).chip.value).toBe("Not decided · Save is the ZN Pick");
   });
 });
+
+describe("Planner moves in the week checklist", () => {
+  it("names the user's own moves and their gain net of the hit", () => {
+    const custom = {
+      moves: [
+        { sell: { id: 136, name: "Thiago", team: "BRE", price: 8.5 }, buy: { id: 2, name: "Solanke", team: "BOU", price: 7.1 }, this_gw_gain: 1, horizon_gain: 6 },
+        { sell: { id: 237, name: "Enzo", team: "CHE", price: 6.5 }, buy: { id: 3, name: "Other", team: "BOU", price: 6.5 }, this_gw_gain: 0.5, horizon_gain: 3 },
+      ],
+      hitCost: 4,
+      horizonGws: 6,
+    };
+    const plan: GwPlan = { ...seed, transfer: "make", custom };
+    const row = byKey({ ...base, plan, recommendation: rec(detail({})) }).transfers;
+    expect(row.done).toBe(true);
+    expect(row.value).toBe("2 moves · +5.0 after a −4 hit");
+  });
+});

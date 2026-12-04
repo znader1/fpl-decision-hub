@@ -3,6 +3,7 @@ import type {
   FplPosition,
   FplSquad,
   FplTeamRecommendationPlayer,
+  FplTransferVerdictMove,
   PoolPlayer,
 } from "@/lib/fplAssistantApi";
 import { bandToFdr, type PlannerRow } from "@/lib/fixturePlanner";
@@ -268,3 +269,45 @@ export function parseStoredSwaps(raw: string | null): PlannerSwap[] {
 }
 
 export const POSITION_WORD: Record<FplPosition, string> = { GKP: "goalkeeper", DEF: "defender", MID: "midfielder", FWD: "forward" };
+
+const fixtureLabel = (ticker: FixtureDifficultyResponse | null | undefined, team: string, gw: number | undefined): string | undefined => {
+  if (gw === undefined) return undefined;
+  const cell = ticker?.teams.find((t) => t.team_short === team)?.gws[String(gw)];
+  if (!cell || cell.blank || cell.opponents.length === 0) return undefined;
+  // The pitch card's own format (see fixtureLabel.ts): "H-BOU(D2)", doubles joined.
+  return cell.opponents.map((o) => `${o.home ? "H" : "A"}-${o.opp_short}(D${bandToFdr(o.band, o.difficulty)})`).join(" ");
+};
+
+/** The trial swaps as plan moves ("Use in my plan"): sell = the real squad
+ *  player, buy = the pool player, gains player for player from the pool
+ *  (this GW = the first column, horizon = the first `horizon` GWs). */
+export function toCustomMoves(
+  swaps: PlannerSwap[],
+  poolById: Map<number, PoolPlayer>,
+  ticker: FixtureDifficultyResponse | null | undefined,
+  gws: number[],
+  horizon: number,
+  hitCost: number,
+): { moves: FplTransferVerdictMove[]; hitCost: number; horizonGws: number } {
+  const first = gws[0];
+  const x = (p: PoolPlayer | undefined) => {
+    const v = first === undefined ? undefined : p?.xpts[String(first)];
+    return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+  };
+  const moves: FplTransferVerdictMove[] = [];
+  for (const s of swaps) {
+    const out = poolById.get(s.outId);
+    const inn = poolById.get(s.inId);
+    if (!out || !inn) continue;
+    const outX = x(out);
+    const inX = x(inn);
+    moves.push({
+      position: inn.pos,
+      sell: { id: out.player_id, name: out.web_name, team: out.team_short, price: out.price_m, xpts: outX, next_fixtures: fixtureLabel(ticker, out.team_short, first) },
+      buy: { id: inn.player_id, name: inn.web_name, team: inn.team_short, price: inn.price_m, xpts: inX, next_fixtures: fixtureLabel(ticker, inn.team_short, first) },
+      this_gw_gain: round1((inX ?? 0) - (outX ?? 0)),
+      horizon_gain: round1((poolTotal(inn, gws, horizon) ?? 0) - (poolTotal(out, gws, horizon) ?? 0)),
+    });
+  }
+  return { moves, hitCost, horizonGws: Math.min(horizon, gws.length) };
+}

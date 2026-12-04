@@ -43,11 +43,18 @@ function transfers(plan: GwPlan, rec: FplTeamRecommendation | undefined, base?: 
     return transfersRow(wc ? `Wildcard · ${plural(wc.out.length, "change")}, all free` : "Wildcard draft · all free", true);
   }
   const d = rec?.transfer_plan_horizon?.verdict_detail;
-  const moves = makeMoves(rec, plan.pick);
+  const moves = makeMoves(rec, plan.pick, plan.custom);
   if (plan.transfer === "roll") {
     if (!d) return transfersRow("Roll the transfer", true);
     const nextGw = d.horizon.start_gw != null ? ` for GW${d.horizon.start_gw + 1}` : "";
     return transfersRow(`Roll · ${plural(d.ft_after, "FT")}${nextGw}`, true);
+  }
+  if (plan.transfer === "make" && plan.custom?.moves.length) {
+    // The user's own Planner moves: their horizon gains less the hit they cost.
+    const gain = moves.reduce((sum, m) => sum + m.horizon_gain, 0) - plan.custom.hitCost;
+    if (moves.length === 1) return transfersRow(`${moves[0].sell.name} → ${moves[0].buy.name} · ${fmtGain(gain)}`, true);
+    const hit = plan.custom.hitCost > 0 ? ` after a −${plan.custom.hitCost} hit` : "";
+    return transfersRow(`${plural(moves.length, "move")} · ${fmtGain(gain)}${hit}`, true);
   }
   if (plan.transfer === "make" && d && moves.length > 0) {
     // Spend: the verdict's own total net of the hit. Roll: the rejected walk's
@@ -68,14 +75,14 @@ function transfers(plan: GwPlan, rec: FplTeamRecommendation | undefined, base?: 
 }
 
 function captain(plan: GwPlan, rec: FplTeamRecommendation | undefined, lookup: PlayerLookup): WeekDecision {
-  const r = resolvePlan(plan, makeMoves(rec, plan.pick), lookup);
+  const r = resolvePlan(plan, makeMoves(rec, plan.pick, plan.custom), lookup);
   if (!r.xi.includes(r.cap)) return captainRow("Captain is on the bench", false, true);
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
   return captainRow(`${name(r.cap)} (C) · ${name(r.vice)} (VC)`, Boolean(plan.reviewed.captain));
 }
 
 function bench(plan: GwPlan, rec: FplTeamRecommendation | undefined, lookup: PlayerLookup): WeekDecision {
-  const r = resolvePlan(plan, makeMoves(rec, plan.pick), lookup);
+  const r = resolvePlan(plan, makeMoves(rec, plan.pick, plan.custom), lookup);
   const first = r.bench[1];
   const name = first != null ? lookup[first]?.web_name ?? `#${first}` : undefined;
   return benchRow(name ? `${name} first sub` : "No bench returned", Boolean(plan.reviewed.bench));

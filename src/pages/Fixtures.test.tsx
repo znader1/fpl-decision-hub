@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Fixtures from "./Fixtures";
 import { SAMPLE_TEAM_RECOMMENDATION } from "@/lib/fplAssistantApi";
@@ -48,12 +48,20 @@ const pool = {
   ],
 };
 
+const PlanProbe = () => {
+  const state = useLocation().state as { plannerMoves?: unknown } | null;
+  return <pre data-testid="plan-probe">{JSON.stringify(state?.plannerMoves ?? null)}</pre>;
+};
+
 const renderPage = (path = "/app/fixtures") => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <Fixtures />
+        <Routes>
+          <Route path="/app/fixtures" element={<Fixtures />} />
+          <Route path="/app/plan/transfers" element={<PlanProbe />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -145,6 +153,18 @@ describe("Fixture Planner page", () => {
     await waitFor(() => expect(within(again).queryByText("Newman")).toBeNull());
     expect(screen.queryByTestId("swap-summary")).toBeNull();
     expect(localStorage.getItem("fpl_planner_swaps:588004:29")).toBeNull();
+  });
+
+  it("hands the swaps to the plan's Transfers step with Use in my plan", async () => {
+    localStorage.setItem("fpl_planner_swaps:588004:29", JSON.stringify([{ outId: target.player_id, inId: 9001 }]));
+    renderPage();
+    const bar = await screen.findByTestId("swap-summary");
+    fireEvent.click(within(bar).getByRole("button", { name: /Use in my plan/ }));
+    const handed = JSON.parse((await screen.findByTestId("plan-probe")).textContent ?? "null");
+    expect(handed.gw).toBe(29);
+    expect(handed.custom.horizonGws).toBe(6);
+    expect(handed.custom.moves).toHaveLength(1);
+    expect(handed.custom.moves[0]).toMatchObject({ sell: { id: target.player_id }, buy: { id: 9001, name: "Newman" }, this_gw_gain: 3, horizon_gain: 18 });
   });
 
   it("hides Swap when the player list fails and offers a retry", async () => {

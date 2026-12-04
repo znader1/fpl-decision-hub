@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom";
 import { TrendArrow } from "@/components/TrendArrow";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { JerseyIcon } from "@/components/JerseyIcon";
 import { fmtGain } from "@/lib/format";
 import type { TransferOptions } from "@/lib/planFlow";
+import type { CustomMoves } from "@/lib/gwPlan";
 import { RadioCard, RadioDot } from "./RadioCard";
 import { RunPickCard } from "./RunPickCard";
 
@@ -25,12 +27,77 @@ interface TransfersStepProps {
   /** The plan plays Wildcard: its draft's changes replace the make/roll choice
    *  ("pending" while the draft is still being built). */
   wildcard?: { out: string[]; in: string[] } | "pending" | null;
+  /** The user's own moves from the Fixture Planner ("Use in my plan"); they are the plan's transfer while set. */
+  custom?: CustomMoves | null;
+  /** Drop the Planner moves (the plan goes back to undecided). */
+  onClearCustom?: () => void;
 }
 
 const HORIZON_CHOICES = [1, 2, 3, 5];
 
 /** Step 1: "Make the move" (the verdict's moves) vs "Roll the transfer", as two radio cards. */
-export function TransfersStep({ options, value, pick = null, onPick, loading = false, onRun = () => {}, error, horizonGws, onHorizonChange, wildcard = null }: TransfersStepProps) {
+export function TransfersStep(props: TransfersStepProps) {
+  const { custom = null, onClearCustom, wildcard = null } = props;
+  const mine = custom && custom.moves.length > 0 && !wildcard ? custom : null;
+  if (!mine) return <TransferChoices {...props} />;
+  return (
+    <div className="flex flex-col gap-3.5">
+      <PlannerMovesCard custom={mine} onClear={onClearCustom} />
+      <TransferChoices {...props} />
+    </div>
+  );
+}
+
+/** "Use in my plan" from the Fixture Planner: these moves are the plan's transfer. */
+function PlannerMovesCard({ custom, onClear }: { custom: CustomMoves; onClear?: () => void }) {
+  const gain = custom.moves.reduce((sum, m) => sum + m.horizon_gain, 0);
+  const net = gain - custom.hitCost;
+  const n = custom.moves.length;
+  return (
+    <div data-testid="planner-moves" className="flex flex-col gap-2.5 rounded-2xl border-2 border-primary bg-primary/5 p-4">
+      <div className="flex items-center gap-2.5">
+        <RadioDot checked />
+        <span className="flex-1 text-base font-extrabold text-foreground">Your moves from the Planner</span>
+        <Badge variant="outline" className="border-primary text-primary">In your plan</Badge>
+      </div>
+      {custom.moves.map((m) => (
+        <div key={`${m.sell.id}-${m.buy.id}`} className="flex items-center gap-1.5">
+          <JerseyIcon team={m.sell.team} size="sm" />
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <JerseyIcon team={m.buy.team} size="sm" />
+          <span className="ml-1 text-[13px]">
+            <span className="text-muted-foreground line-through">{m.sell.name}</span>{" "}
+            <span className="text-[11px] text-muted-foreground">({m.sell.team})</span> → <b>{m.buy.name}</b>{" "}
+            <span className="text-[11px] text-muted-foreground">({m.buy.team})</span>
+            <span className="text-[11px] text-muted-foreground"> · {fmtGain(m.horizon_gain)}</span>
+          </span>
+        </div>
+      ))}
+      <div className="flex items-baseline gap-2">
+        <span className={`text-[34px] font-black leading-none tracking-tight tabular-nums ${net >= 0 ? "text-accent" : "text-fdr-4"}`}><TrendArrow value={net} />{fmtGain(net)}</span>
+        <span className="text-xs text-muted-foreground">
+          xPts over {custom.horizonGws} GWs{custom.hitCost > 0 ? ` after the −${custom.hitCost} hit` : `, ${n === 1 ? "free transfer" : "all free"}`}
+        </span>
+      </div>
+      <p className="text-[13px] leading-relaxed text-foreground/80">
+        Player for player, before lineup changes. Pick any card below to use ZN Pick's advice instead.
+      </p>
+      <div className="flex flex-wrap gap-3 text-xs font-semibold">
+        <Link to="/app/fixtures" className="text-primary underline-offset-2 hover:underline">
+          Change them in the Planner
+        </Link>
+        {onClear && (
+          <button type="button" onClick={onClear} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+            Remove from my plan
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TransferChoices({ options, value, pick = null, onPick, loading = false, onRun = () => {}, error, horizonGws, onHorizonChange, wildcard = null, custom = null }: TransfersStepProps) {
+  const hasCustom = Boolean(custom && custom.moves.length > 0);
   if (wildcard === "pending") {
     return (
       <RunPickCard
@@ -83,7 +150,7 @@ export function TransfersStep({ options, value, pick = null, onPick, loading = f
     );
   }
   const { make, roll, alsoConsidered } = options;
-  const makeChecked = value === "make" && !pick;
+  const makeChecked = value === "make" && !pick && !hasCustom;
   return (
     <div className="flex flex-col gap-3.5">
       {horizonControl}
@@ -137,7 +204,7 @@ export function TransfersStep({ options, value, pick = null, onPick, loading = f
         <div role="radiogroup" aria-label="Also considered" className="flex flex-col gap-2">
           <span className="px-1 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Also considered · pick one instead</span>
           {alsoConsidered.map((a) => {
-            const checked = value === "make" && pick?.sell === a.sellId && pick?.buy === a.buyId;
+            const checked = value === "make" && !hasCustom && pick?.sell === a.sellId && pick?.buy === a.buyId;
             return (
               <RadioCard
                 key={`${a.sellId}-${a.buyId}`}
