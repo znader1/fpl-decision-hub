@@ -54,6 +54,8 @@ export interface PlannerRow {
   total: number | null;
   /** 8px between position groups, 14px before the bench. */
   gapBefore: 0 | 8 | 14;
+  /** Set on a trial swap-in (Fixture Planner swaps): the squad player he replaced. */
+  swappedFor?: { id: number; name: string };
 }
 
 const POS_ORDER: FplPosition[] = ["GKP", "DEF", "MID", "FWD"];

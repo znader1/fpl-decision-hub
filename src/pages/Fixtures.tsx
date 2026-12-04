@@ -1,27 +1,44 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Loader2 } from "lucide-react";
+import { CalendarRange, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Navbar } from "@/components/layout/Navbar";
 import { FixturePlannerGrid } from "@/components/FixturePlannerGrid";
 import { PlannerRail } from "@/components/PlannerRail";
+import { SwapPlayerDialog } from "@/components/SwapPlayerDialog";
 import { QueryErrorCard } from "@/components/QueryErrorCard";
 import { useProfile } from "@/hooks/useProfile";
 import { getInitialEntryId } from "@/lib/entryId";
+import { bankMFromEntryHistory } from "@/lib/entryBank";
+import { fmtGain } from "@/lib/format";
+import {
+  addSwap,
+  overlaySwapRows,
+  parseStoredSwaps,
+  removeSwap,
+  squadWithSwaps,
+  swapStorageKey,
+  swapSummary,
+  validSwaps,
+  type PlannerSwap,
+  type SwapSummary,
+} from "@/lib/plannerSwaps";
 import { parseStoredPlan, planStorageKey, wildcardSquadView } from "@/lib/gwPlan";
 import {
   buildPlannerRows,
   chipWindowsInRange,
   columnTags,
   weakestLinks,
+  type PlannerRow,
 } from "@/lib/fixturePlanner";
 import {
   fetchChipPlan,
   fetchFixtureDifficulty,
   fetchNextEvent,
+  fetchPlayerPool,
   fetchSquad,
   fetchTeamRecommendation,
   type ChipPlanResponse,
@@ -30,6 +47,8 @@ import {
   type FplNextEventSummary,
   type FplSquad,
   type FplTeamRecommendation,
+  type PlayerPoolResponse,
+  type PoolPlayer,
 } from "@/lib/fplAssistantApi";
 
 /** The grid always shows six columns; the toggle only decides how many count. */
@@ -138,6 +157,42 @@ function AllTeamsTicker({ data }: { data: FixtureDifficultyResponse }) {
   );
 }
 
+/* ── Trial swaps summary ───────────────────────────────────────────────────── */
+
+function SwapSummaryBar({ summary, horizon, wildcard, onReset }: { summary: SwapSummary; horizon: number; wildcard: boolean; onReset: () => void }) {
+  const { count, bankAfterM, freeTransfers, hits, hitCost, gain, net } = summary;
+  const overBudget = bankAfterM !== null && bankAfterM < 0;
+  const parts: string[] = [`${count} trial transfer${count === 1 ? "" : "s"}`];
+  if (wildcard) parts.push("wildcard squad, no hits");
+  else if (freeTransfers !== null) {
+    const free = Math.min(count, freeTransfers);
+    parts.push(hits > 0 ? `${free} free + ${hits} × −4 hit${hits === 1 ? "" : "s"}` : `${free === 1 ? "free" : "all free"} (${freeTransfers} FT banked)`);
+  }
+  if (bankAfterM !== null && !overBudget) parts.push(`£${bankAfterM.toFixed(1)}m left in the bank`);
+  return (
+    <div data-testid="swap-summary" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2">
+      <div className="min-w-0 text-sm">
+        <div className="font-semibold text-foreground">
+          {gain === null ? "" : `${fmtGain(gain)} xPts over ${horizon} GWs`}
+          {gain !== null && hitCost > 0 && net !== null ? `, ${fmtGain(net)} after the −${hitCost}` : ""}
+          {gain === null ? "Trial swaps" : ""}
+        </div>
+        <div className="text-[12px] text-muted-foreground">
+          {parts.join(" · ")}. Player for player, before any lineup change. Nothing is sent to FPL.
+        </div>
+        {overBudget && (
+          <div className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-warning">
+            <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> Over budget by £{Math.abs(bankAfterM as number).toFixed(1)}m
+          </div>
+        )}
+      </div>
+      <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" onClick={onReset}>
+        <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
+      </Button>
+    </div>
+  );
+}
+
 /* ── Planner page ──────────────────────────────────────────────────────────── */
 
 const Fixtures = () => {
@@ -233,13 +288,67 @@ const Fixtures = () => {
   const onWildcard = Boolean(wildcardSquad && showWildcard);
   const plannerSquad = onWildcard ? wildcardSquad : squadQuery.data;
 
-  const rows = useMemo(
-    () =>
-      plannerSquad
-        ? buildPlannerRows({ squad: plannerSquad, ticker: tickerQuery.data, gws, horizon, recommendation: recQuery.data })
-        : [],
-    [plannerSquad, tickerQuery.data, gws, horizon, recQuery.data],
+  // Every player with price and per-GW xPts: what the Swap picker searches.
+  const poolQuery = useQuery<PlayerPoolResponse>({
+    queryKey: ["player-pool", gws[0] ?? null, GRID_GWS],
+    queryFn: ({ signal }) => fetchPlayerPool({ gw_start: gws[0], horizon_gws: GRID_GWS }, signal),
+    enabled: hasEntry && gws.length > 0,
+    staleTime: 15 * 60_000,
+    retry: 1,
+  });
+  const poolById = useMemo(() => new Map((poolQuery.data?.players ?? []).map((p) => [p.player_id, p])), [poolQuery.data]);
+
+  // Trial swaps: this browser only, per entry, planning GW and squad view.
+  const swapKey = hasEntry && gw !== null ? swapStorageKey(entryId, gw, onWildcard ? "wildcard" : "squad") : null;
+  const [swapState, setSwapState] = useState<{ key: string | null; swaps: PlannerSwap[] }>({ key: null, swaps: [] });
+  useEffect(() => {
+    if (swapState.key === swapKey) return;
+    let stored: PlannerSwap[] = [];
+    try {
+      stored = swapKey ? parseStoredSwaps(localStorage.getItem(swapKey)) : [];
+    } catch {
+      stored = [];
+    }
+    setSwapState({ key: swapKey, swaps: stored });
+  }, [swapKey, swapState.key]);
+  const setSwaps = (next: PlannerSwap[]) => {
+    setSwapState({ key: swapKey, swaps: next });
+    if (!swapKey) return;
+    try {
+      if (next.length) localStorage.setItem(swapKey, JSON.stringify(next));
+      else localStorage.removeItem(swapKey);
+    } catch {
+      /* private mode: the trial just isn't remembered */
+    }
+  };
+  const baseIds = useMemo(
+    () => new Set([...(plannerSquad?.starting_xi ?? []), ...(plannerSquad?.bench ?? [])].map((p) => p.player_id)),
+    [plannerSquad],
   );
+  const swaps = useMemo(
+    () => (swapState.key === swapKey && poolById.size ? validSwaps(swapState.swaps, baseIds, poolById) : []),
+    [swapState, swapKey, baseIds, poolById],
+  );
+
+  const rows = useMemo(() => {
+    if (!plannerSquad) return [];
+    const shown = squadWithSwaps(plannerSquad, swaps, poolById);
+    const built = buildPlannerRows({ squad: shown, ticker: tickerQuery.data, gws, horizon, recommendation: recQuery.data });
+    const outNames = new Map([...plannerSquad.starting_xi, ...plannerSquad.bench].map((p) => [p.player_id, p.web_name]));
+    return overlaySwapRows(built, swaps, poolById, outNames);
+  }, [plannerSquad, swaps, poolById, tickerQuery.data, gws, horizon, recQuery.data]);
+
+  const bankM = onWildcard ? null : bankMFromEntryHistory(squadQuery.data?.entry_history);
+  const verdict = recQuery.data?.transfer_plan_horizon;
+  const freeTransfers = onWildcard ? null : (verdict?.verdict_detail?.ft_before ?? verdict?.first_gw_ft_before ?? verdict?.start_free_transfers ?? null);
+  const summary = useMemo(
+    () => swapSummary(swaps, poolById, bankM, freeTransfers, gws, horizon),
+    [swaps, poolById, bankM, freeTransfers, gws, horizon],
+  );
+  const [swapRow, setSwapRow] = useState<PlannerRow | null>(null);
+  const shownIds = useMemo(() => new Set(rows.map((r) => r.playerId)), [rows]);
+  const shownTeams = useMemo(() => rows.map((r) => r.team), [rows]);
+  const swapOut: PoolPlayer | null = swapRow ? (poolById.get(swapRow.playerId) ?? null) : null;
   const tags = useMemo(() => columnTags({ gws, rows, calendar: chipPlanQuery.data?.calendar }), [gws, rows, chipPlanQuery.data]);
   const chips = useMemo(() => chipWindowsInRange(chipPlanQuery.data, gws, rows), [chipPlanQuery.data, gws, rows]);
   const links = useMemo(() => {
@@ -286,7 +395,7 @@ const Fixtures = () => {
             <p className="mt-1 text-sm text-muted-foreground">
               {onWildcard
                 ? `Your saved wildcard squad over the next ${GRID_GWS} gameweeks.`
-                : `Your 15 over the next ${GRID_GWS} gameweeks — xPts per fixture, chip weeks and the weakest links to fix.`}
+                : `Your 15 over the next ${GRID_GWS} gameweeks — xPts per fixture, chip weeks and the weakest links to fix. Press Swap on anyone to try another player.`}
             </p>
             {wildcardSquad && (
               <button
@@ -350,7 +459,39 @@ const Fixtures = () => {
         ) : (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <Card className="overflow-x-auto p-4">
-              <FixturePlannerGrid rows={rows} gws={gws} horizon={horizon} tags={tags} />
+              {swaps.length > 0 && (
+                <SwapSummaryBar summary={summary} horizon={horizon} wildcard={onWildcard} onReset={() => setSwaps([])} />
+              )}
+              {poolQuery.isError && (
+                <p className="mb-2 text-[11px] text-muted-foreground">
+                  Swapping players needs the player list, which didn't load.{" "}
+                  <button type="button" className="underline" onClick={() => poolQuery.refetch()}>Retry</button>
+                </p>
+              )}
+              <FixturePlannerGrid
+                rows={rows}
+                gws={gws}
+                horizon={horizon}
+                tags={tags}
+                onSwap={poolById.size ? (r) => setSwapRow(r) : undefined}
+                onUndoSwap={(r) => setSwaps(removeSwap(swaps, r.playerId))}
+              />
+              <SwapPlayerDialog
+                open={swapOut !== null}
+                onOpenChange={(o) => !o && setSwapRow(null)}
+                outPlayer={swapOut}
+                squadIds={shownIds}
+                squadTeams={shownTeams}
+                pool={poolQuery.data?.players ?? []}
+                bankM={summary.bankAfterM}
+                gws={gws}
+                horizon={horizon}
+                ticker={tickerQuery.data}
+                onPick={(inId) => {
+                  if (swapRow) setSwaps(addSwap(swaps, swapRow.playerId, inId));
+                  setSwapRow(null);
+                }}
+              />
               {recQuery.isError && (
                 <p className="mt-3 text-[11px] text-muted-foreground">
                   Per-GW xPts and totals need the recommendation engine, which didn't answer.{" "}

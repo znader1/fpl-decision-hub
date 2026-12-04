@@ -1829,6 +1829,53 @@ export const fetchFixtureDifficulty = async (
   return (await response.json()) as FixtureDifficultyResponse;
 };
 
+/* ── Player pool (Fixture Planner swaps) ───────────────────────────────────────
+ * GET /players/pool — every player with current price, status and per-GW xPts
+ * over the window, from the same projection as /recommendations. Missing xPts
+ * are null, never 0.
+ */
+
+export interface PoolPlayer {
+  player_id: number;
+  web_name: string;
+  pos: FplPosition;
+  team_short: string;
+  /** Current FPL price in £m. */
+  price_m: number;
+  /** FPL status letter: a(vailable) d(oubtful) i(njured) s(uspended) u(navailable) n(ot in squad). */
+  status?: string | null;
+  chance?: number | null;
+  news?: string | null;
+  ownership_pct?: number | null;
+  /** Per-GW xPts keyed by GW as a string. */
+  xpts: Record<string, number | null>;
+  xpts_total: number | null;
+}
+
+export interface PlayerPoolResponse {
+  gws: number[];
+  players: PoolPlayer[];
+  xpts_source?: "model" | null;
+}
+
+export const fetchPlayerPool = async (
+  params: { gw_start?: number; horizon_gws?: number },
+  signal?: AbortSignal
+): Promise<PlayerPoolResponse> => {
+  const apiBase = getEnvString("VITE_FPL_API_BASE_URL") ?? "";
+  const search = new URLSearchParams();
+  if (params.gw_start) search.set("gw_start", String(params.gw_start));
+  if (params.horizon_gws) search.set("horizon_gws", String(params.horizon_gws));
+  const path = `/players/pool${search.size ? `?${search.toString()}` : ""}`;
+  const url = apiBase ? new URL(path, apiBase).toString() : path;
+  const response = await authFetch(url, { signal });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`Failed to fetch the player list (${response.status}): ${body.slice(0, 200)}`);
+  }
+  return (await response.json()) as PlayerPoolResponse;
+};
+
 /* ── Squad optimizer (pre-first-deadline free swaps) ──────────────────────────
  * POST /squad/optimize — "improve my team" before the first deadline: applies all
  * beneficial FREE swaps (unlimited transfers, no hits). `min_gain` is the
