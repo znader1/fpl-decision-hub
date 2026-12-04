@@ -63,6 +63,9 @@ export interface GwPlan {
    *  left, or the user's own pick of a buy (both false). Plan ids. Leaving
    *  "make" gives the old armband back if untouched. */
   armband?: Armband | null;
+  /** ZN Pick's choices the plan took by itself (captain plan id, lineup key):
+   *  they keep following ZN Pick until the user changes them. */
+  zn?: { cap?: number; lineup?: string } | null;
 }
 
 export interface CustomMoves {
@@ -729,4 +732,44 @@ export function znLineupPatch(plan: GwPlan, zn: ZnLineup, moves: FplTransferVerd
   const cap = xi.includes(plan.cap) ? plan.cap : ranked[0];
   const vice = xi.includes(plan.vice) && plan.vice !== cap ? plan.vice : ranked.find((id) => id !== cap)!;
   return { xi, bench, cap, vice };
+}
+
+// ---- ZN Pick chosen by default --------------------------------------------------
+
+/** Order-sensitive key of an eleven + bench (the eleven as a set, the bench in order). */
+export const lineupKey = (p: { xi: number[]; bench: number[] }) => `${idSet(p.xi)}|${p.bench.join(",")}`;
+
+/**
+ * The Captain step's default: ZN Pick's captain (plan id). Applied while the
+ * captain is still the plan's own untouched one (step not yet reviewed) or the
+ * one ZN Pick set earlier (so a goal change follows); never over a captain the
+ * user picked. Null when nothing changes.
+ */
+export function znCaptainDefault(plan: GwPlan, znCap: number | null, moves: FplTransferVerdictMove[]): Partial<GwPlan> | null {
+  if (plan.locked || znCap === null || !plan.xi.includes(znCap)) return null;
+  const auto = plan.zn?.cap;
+  const follows = auto === undefined ? !plan.reviewed.captain : plan.cap === auto;
+  if (!follows) return null;
+  if (plan.cap === znCap) return auto === znCap ? null : { zn: { ...plan.zn, cap: znCap } };
+  return { ...armbandPick(plan, "cap", znCap, moves), zn: { ...plan.zn, cap: znCap } };
+}
+
+/**
+ * The Bench step's default: ZN Pick's eleven and bench order (`target`, plan
+ * ids; null when the plan already has them). Applied while the lineup is
+ * untouched (step not yet reviewed) or still the one ZN Pick set. A captain the
+ * new eleven benches moves with it, and a ZN-set captain stays ZN-set.
+ */
+export function znLineupDefault(plan: GwPlan, target: Partial<GwPlan> | null): Partial<GwPlan> | null {
+  if (plan.locked) return null;
+  const auto = plan.zn?.lineup;
+  const follows = auto === undefined ? !plan.reviewed.bench : lineupKey(plan) === auto;
+  if (!follows) return null;
+  if (!target?.xi && !target?.bench) {
+    const key = lineupKey(plan);
+    return auto === key ? null : { zn: { ...plan.zn, lineup: key } };
+  }
+  const next = { ...plan, ...target };
+  const capFollows = plan.zn?.cap !== undefined && plan.zn.cap === plan.cap;
+  return { ...target, zn: { ...plan.zn, lineup: lineupKey(next), ...(capFollows ? { cap: next.cap } : {}) } };
 }

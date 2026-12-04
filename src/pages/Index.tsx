@@ -33,6 +33,8 @@ import {
   type PlanStep,
   znLineup,
   znLineupPatch,
+  znCaptainDefault,
+  znLineupDefault,
   type CustomMoves,
 } from "@/lib/gwPlan";
 import { planToTeam } from "@/lib/planTeam";
@@ -762,6 +764,27 @@ const Index = () => {
     const order = suggestedBench(plan.bench, (id) => playerLookup[shown.get(id) ?? id]?.xpts);
     return order.every((id, i) => id === plan.bench[i]) ? null : order;
   }, [plan, resolvedPlan, playerLookup]);
+
+  // ZN Pick is the default on the Captain and Bench steps (Ziad, 2026-12-04):
+  // arriving there puts ZN Pick's captain / eleven / bench order in the plan,
+  // until the user picks something else (znCaptainDefault / znLineupDefault).
+  const znCapPlanId = captainLab?.znPickId != null ? toPlanId(captainLab.znPickId, plan?.transfer === "make" ? planMoves : []) : null;
+  useEffect(() => {
+    if (step !== "captain" || !plan) return;
+    const patch = znCaptainDefault(plan, znCapPlanId, planMoves);
+    if (patch) setPlan(patch);
+  }, [step, plan, znCapPlanId, planMoves, setPlan]);
+  useEffect(() => {
+    if (step !== "bench" || !plan || !resolvedPlan || Object.keys(playerLookup).length === 0) return;
+    const target = znXi ? znLineupPatch(plan, znXi, planMoves, playerLookup) : benchSuggestion ? { bench: benchSuggestion } : null;
+    const patch = znLineupDefault(plan, target);
+    if (!patch) return;
+    setPlan(patch);
+    if (patch.xi || patch.bench) {
+      const formation = znXi ? ` (${znXi.formation.join("-")})` : "";
+      setBenchMessage({ text: `ZN Pick's lineup${formation} and bench order are in. Swap or reorder to change them.`, tone: "accent" });
+    }
+  }, [step, plan, resolvedPlan, znXi, benchSuggestion, planMoves, playerLookup, setPlan]);
 
 
   const activeRecommendation = useMemo(() => {
