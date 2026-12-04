@@ -19,7 +19,6 @@ const landingLinks = [
 
 const appLinks = [
   { label: "Squad", to: "/app" },
-  { label: "Captain", to: "/app/captain" },
   { label: "Planner", to: "/app/fixtures" },
   { label: "League", to: "/app/league" },
   // Secondary route: off the strip below lg (five tabs + pill + Sign out don't fit at md).
@@ -43,9 +42,10 @@ interface NavbarProps {
 
 /** Which tab a path lights. Plan steps live under /app/plan/:step and belong to
  *  Squad, except the captain step, which the Captain tab owns. */
+/** Every plan step, the captain's included, lights Squad: the captain is a
+ *  step of the plan, not a page of its own (2026-12, one place per decision). */
 export const activeTabFor = (pathname: string): string => {
-  if (pathname === "/app/plan/captain") return "/app/captain";
-  if (pathname.startsWith("/app/plan")) return "/app";
+  if (pathname.startsWith("/app/plan") || pathname === "/app/captain") return "/app";
   return pathname;
 };
 

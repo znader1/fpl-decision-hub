@@ -108,7 +108,6 @@ import {
   type FplTeamRecommendation,
   type TeamRecommendationParams,
   type ChipPlanResponse,
-  type ChipName,
 } from "@/lib/fplAssistantApi";
 
 type PitchMode = "squad" | "recommendation";
@@ -953,15 +952,6 @@ const Index = () => {
     runRecommendation(planGw);
   };
 
-  // Applying a nudge just sets the chip strategy — the same thing the sidebar's
-  // onChipStrategyChange does. Persistence to localStorage is handled by the
-  // existing effect that reacts to chipStrategy changes; no separate write needed.
-  const handleApplyChipNudge = (chip: ChipName) => {
-    if (chip === "wildcard") return handlePickChip(chip);
-    setChipStrategy(chip);
-    setPlan({ chip });
-  };
-
   // The Chip step's pick. A wildcard (in or out) changes ZN Pick's strategy for the
   // deadline GW; the strategy effect reruns the recommendation, whose pitch is the
   // wildcard draft.
@@ -1044,7 +1034,8 @@ const Index = () => {
     horizonGws,
     onHorizonGwsChange: setHorizonGws,
     chipStrategy,
-    onChipStrategyChange: setChipStrategy,
+    // The chip is picked only in the Chip step (2026-12, one place per decision).
+    onOpenChipStep: () => goStep("chip"),
     differential,
     onDifferentialChange: setDifferential,
     prioritizeInjured,
@@ -1403,7 +1394,7 @@ const Index = () => {
             <ChipNudgeCard
               nudge={chipPlanQuery.data.nudge}
               activeChipStrategy={chipStrategy}
-              onApplyChip={handleApplyChipNudge}
+              onOpenChipStep={() => goStep("chip")}
             />
           </div>
         )}
@@ -1450,7 +1441,7 @@ const Index = () => {
                   aria-label="Re-run ZN Pick"
                 >
                   <Zap className="h-3.5 w-3.5" />
-                  {recommendationMutation.isPending ? "Working…" : "Re-run"}
+                  {recommendationMutation.isPending ? "Working…" : "Re-run ZN Pick"}
                 </Button>
               )}
               {plan && entryId > 0 ? (
@@ -1472,7 +1463,7 @@ const Index = () => {
                   title={planGw !== resolvedGW ? `GW${resolvedGW} is in progress — plan GW${planGw} instead` : undefined}
                 >
                   <Zap className="h-3.5 w-3.5" />
-                  {recommendationMutation.isPending ? "Working…" : planGw !== resolvedGW ? `Plan GW${planGw}` : "Recommend"}
+                  {recommendationMutation.isPending ? "Working…" : planGw !== resolvedGW ? `Run ZN Pick · GW${planGw}` : "Run ZN Pick"}
                 </Button>
               )}
             </>

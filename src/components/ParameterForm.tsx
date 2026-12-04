@@ -26,7 +26,8 @@ export interface ParameterFormProps {
   horizonGws: number;
   onHorizonGwsChange: (horizonGws: number) => void;
   chipStrategy: FplChipStrategy;
-  onChipStrategyChange: (strategy: FplChipStrategy) => void;
+  /** Opens the Chip step; the chip is shown here, never picked here. */
+  onOpenChipStep?: () => void;
   differential: boolean;
   onDifferentialChange: (differential: boolean) => void;
   prioritizeInjured: boolean;
@@ -46,7 +47,7 @@ export interface ParameterFormProps {
 export const ParameterForm = (props: ParameterFormProps) => {
   const {
     entryId, onEntryIdChange, horizonGws, onHorizonGwsChange,
-    chipStrategy, onChipStrategyChange, differential, onDifferentialChange,
+    chipStrategy, onOpenChipStep, differential, onDifferentialChange,
     prioritizeInjured, onPrioritizeInjuredChange,
     includeTransfers, onIncludeTransfersChange,
     canRecommend, isRecommending, onRecommend, recommendErrorMessage,
@@ -115,34 +116,22 @@ export const ParameterForm = (props: ParameterFormProps) => {
           </p>
         </div>
 
-        {/* Chip strategy */}
-        <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
-            Chip Strategy
-          </Label>
-          <Select value={chipStrategy} onValueChange={(v) => onChipStrategyChange(v as FplChipStrategy)}>
-            <SelectTrigger className="bg-sidebar border-sidebar-border text-sidebar-foreground h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CHIP_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-[11px] text-sidebar-foreground/40 leading-relaxed">
-            {chipStrategy === "wildcard"
-              ? "Wildcard: builds an entirely new 15-man squad from scratch."
-              : chipStrategy === "free_hit"
-              ? "Free Hit: one-week optimal squad — your picks reset next GW."
-              : chipStrategy === "bench_boost"
-              ? "Bench Boost: all 15 players' points count this gameweek."
-              : chipStrategy === "triple_captain"
-              ? "Triple Captain: your captain's points are tripled this gameweek."
-              : "Select a chip to plan around it."}
-          </p>
+        {/* Chip: read-only here; the Chip step is the one place to pick it
+            (2026-12, one place per decision). */}
+        <div className="space-y-1.5" data-testid="chip-summary">
+          <p className="text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">Chip</p>
+          <div className="flex items-center justify-between gap-2 text-sm text-sidebar-foreground">
+            <span>{CHIP_OPTIONS.find((o) => o.value === chipStrategy)?.label ?? "No chip"}</span>
+            {onOpenChipStep && (
+              <button
+                type="button"
+                onClick={onOpenChipStep}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Change in the Chip step →
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Differential draft (chip builds only) */}
@@ -214,10 +203,10 @@ export const ParameterForm = (props: ParameterFormProps) => {
           {isRecommending
             ? "Computing…"
             : chipActive
-              ? "Build Chip Draft"
+              ? "Run ZN Pick · chip draft"
               : isLiveGw && planGw
-                ? `Plan GW${planGw}`
-                : "Recommend Squad"}
+                ? `Run ZN Pick · GW${planGw}`
+                : "Run ZN Pick"}
         </Button>
         {isLiveGw && planGw && (
           <p className="text-xs text-muted-foreground">

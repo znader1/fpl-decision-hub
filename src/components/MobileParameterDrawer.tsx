@@ -36,6 +36,14 @@ export const MobileParameterDrawer = (props: ParameterFormProps) => {
               setOpen(false);
               props.onRecommend();
             }}
+            onOpenChipStep={
+              props.onOpenChipStep
+                ? () => {
+                    setOpen(false);
+                    props.onOpenChipStep?.();
+                  }
+                : undefined
+            }
           />
         </div>
       </DrawerContent>
