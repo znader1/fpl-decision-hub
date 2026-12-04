@@ -30,6 +30,8 @@ import {
   toPlanId,
   type PlanChip,
   type PlanStep,
+  znLineup,
+  znLineupPatch,
 } from "@/lib/gwPlan";
 import { planToTeam } from "@/lib/planTeam";
 import {
@@ -42,6 +44,7 @@ import {
   captainNotices,
   chipSwitchWarning,
   firstUnfinishedStep,
+  shouldRunPickOnAdvance,
   footerFor,
   nextStep,
   prevStep,
@@ -50,7 +53,7 @@ import {
   stepCopy,
   transferOptions,
 } from "@/lib/planFlow";
-import { buildCaptainLab, type CaptainGoal } from "@/lib/captainLab";
+import { buildCaptainLab, withZnCaptain, type CaptainGoal } from "@/lib/captainLab";
 import { readHandoff, readStoredPreset, takeHandoffRequest } from "@/lib/wildcardDrafts";
 import { bankMFromEntryHistory } from "@/lib/entryBank";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -721,6 +724,23 @@ const Index = () => {
     const patch = reconcilePromotion(plan, planMoves, playerLookup) ?? reconcileArmband(plan, planMoves, playerLookup);
     if (patch) setPlan(patch);
   }, [plan, planRec, planMoves, playerLookup, setPlan]);
+  // ZN Pick's eleven for the plan's fifteen: the Bench step proposes it, so the
+  // saved plan and the pitch's ZN Pick view no longer disagree on the formation.
+  const znXi = useMemo(() => (resolvedPlan ? znLineup(resolvedPlan, playerLookup, planRec) : null), [resolvedPlan, playerLookup, planRec]);
+  const adoptZnLineup = () => {
+    if (!plan || !znXi) return;
+    const patch = znLineupPatch(plan, znXi, planMoves, playerLookup);
+    setPlan(patch);
+    setSwapSelection(null);
+    const capMoved = patch.cap !== plan.cap;
+    const shownId = (pid: number) => (plan.transfer === "make" ? planMoves.find((m) => m.sell.id === pid)?.buy.id ?? pid : pid);
+    setBenchMessage({
+      text: capMoved
+        ? `ZN Pick's lineup is in. Your captain is on the bench now, so the armband moved to ${playerLookup[shownId(patch.cap!)]?.web_name ?? "your best starter"}.`
+        : "ZN Pick's lineup is in.",
+      tone: capMoved ? "warning" : "accent",
+    });
+  };
   const benchSuggestion = useMemo(() => {
     if (!plan || !resolvedPlan) return null;
     const shown = new Map(plan.bench.map((id, i) => [id, resolvedPlan.bench[i]]));
@@ -775,9 +795,11 @@ const Index = () => {
     [plan, resolvedPlan, latestSquad, playerLookup],
   );
   const activeTeam = useMemo(() => {
-    if (pitchMode === "recommendation" && activeRecommendation) return activeRecommendation;
+    // The Captain step's ZN Pick wears the armband here too, so the toggle
+    // never names a different captain from the one the flow proposed.
+    if (pitchMode === "recommendation" && activeRecommendation) return withZnCaptain(activeRecommendation, captainLab?.znPickId ?? null);
     return planTeam ?? squadQuery.data;
-  }, [pitchMode, activeRecommendation, planTeam, squadQuery.data]);
+  }, [pitchMode, activeRecommendation, planTeam, squadQuery.data, captainLab?.znPickId]);
 
   const activeError =
     pitchMode === "recommendation"
@@ -1035,13 +1057,25 @@ const Index = () => {
       else setPlan({ locked: true });
       return;
     }
-    if (step === "squad") {
-      goStep(firstUnfinishedStep(weekDecisions));
-      return;
+    const to = step === "squad" ? firstUnfinishedStep(weekDecisions) : nextStep(step);
+    // Start / Next is the user asking to move on: open Transfers / Captain with
+    // ZN Pick already working rather than waiting for another click.
+    const runPick = shouldRunPickOnAdvance({
+      to,
+      hasPlanRec: Boolean(planRec),
+      pending: recommendationMutation.isPending,
+      canRecommend,
+      planChip: plan.chip,
+    });
+    if (step !== "squad") setPlan((p) => ({ reviewed: { ...p.reviewed, [step]: true } }));
+    if (to) goStep(to);
+    // The steps run what the plan plays (stepStrategy), even when leaving the
+    // squad step from a wildcard preview: goStep has just dropped that preview.
+    if (runPick && typeof deadlineGw === "number") {
+      setSelectedGW(deadlineGw);
+      setSquadGW(deadlineGw);
+      runRecommendation(deadlineGw, stepStrategy);
     }
-    setPlan((p) => ({ reviewed: { ...p.reviewed, [step]: true } }));
-    const next = nextStep(step);
-    if (next) goStep(next);
   };
   const onFooterBack = () => {
     const prev = prevStep(step);
@@ -1242,6 +1276,8 @@ const Index = () => {
                     autoSub={autoSubPreview(resolvedPlan, playerLookup)}
                     message={benchMessage}
                     onApplySuggested={benchSuggestion ? () => setPlan({ bench: benchSuggestion }) : undefined}
+                    znLineup={znXi}
+                    onUseZnLineup={adoptZnLineup}
                   />
                 </div>
               )}

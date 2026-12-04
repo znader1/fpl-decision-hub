@@ -180,3 +180,36 @@ describe("buildCaptainLab from the plan (v2 flow)", () => {
     expect(lab.candidates.filter((c) => c.current)).toHaveLength(1);
   });
 });
+
+import { withZnCaptain } from "./captainLab";
+
+describe("withZnCaptain (the pitch's ZN Pick view wears the Captain step's pick)", () => {
+  const p = (id: number, xpts: number, over = {}) => ({
+    player_id: id, web_name: `P${id}`, pos: "MID", team_short: "AAA", team_name: "A", is_captain: false, is_vice_captain: false, multiplier: 1, xpts, ...over,
+  });
+  const recOf = () =>
+    ({
+      horizon_gws: 3,
+      captain_player_id: 1,
+      vice_player_id: 2,
+      projected_points_with_captain: 50,
+      starting_xi: [p(1, 8, { is_captain_suggested: true, multiplier: 2 }), p(2, 7, { is_vice_suggested: true }), p(3, 6)],
+      bench: [{ ...p(4, 2), bench_order: 1 }],
+    }) as unknown as FplTeamRecommendation;
+  it("moves the armband and the total", () => {
+    const out = withZnCaptain(recOf(), 3);
+    expect(out.captain_player_id).toBe(3);
+    expect(out.starting_xi.find((x) => x.player_id === 3)?.is_captain_suggested).toBe(true);
+    expect(out.starting_xi.find((x) => x.player_id === 1)?.is_captain_suggested).toBe(false);
+    expect(out.projected_points_with_captain).toBe(48);
+  });
+  it("the old captain takes the vice when the pick was the vice", () => {
+    const out = withZnCaptain(recOf(), 2);
+    expect(out.vice_player_id).toBe(1);
+  });
+  it("leaves the view alone for a benched pick or no pick", () => {
+    const r = recOf();
+    expect(withZnCaptain(r, 4)).toBe(r);
+    expect(withZnCaptain(r, null)).toBe(r);
+  });
+});

@@ -29,6 +29,30 @@ import type { WeekDecision } from "@/lib/weekDecisions";
 export const nextStep = (step: PlanStep): PlanStep | null => PLAN_STEPS[PLAN_STEPS.indexOf(step) + 1] ?? null;
 export const prevStep = (step: PlanStep): PlanStep | null => (PLAN_STEPS.indexOf(step) > 0 ? PLAN_STEPS[PLAN_STEPS.indexOf(step) - 1] : null);
 
+/** Steps that show nothing useful until ZN Pick has answered. */
+const PICK_STEPS: ReadonlySet<PlanStep> = new Set(["transfers", "captain"]);
+
+/**
+ * Whether pressing Start / Next should start ZN Pick for the step it opens.
+ * Steps never run on mere entry (a step-chip jump or a reload, user testing
+ * 2026-11), but Start / Next is the user asking to move on: finishing the chip
+ * step used to land on an empty Transfers step that waited for a second click
+ * before ZN Pick proposed anything (Ziad, 2026-12-04). A wildcard plan's
+ * Transfers step lists the draft's moves and needs no run.
+ */
+export function shouldRunPickOnAdvance(args: {
+  to: PlanStep | null;
+  hasPlanRec: boolean;
+  pending: boolean;
+  canRecommend: boolean;
+  planChip: PlanChip;
+}): boolean {
+  const { to, hasPlanRec, pending, canRecommend, planChip } = args;
+  if (!to || !PICK_STEPS.has(to)) return false;
+  if (hasPlanRec || pending || !canRecommend) return false;
+  return planChip !== "wildcard";
+}
+
 /** Where "Start / Continue plan" lands: the first undecided decision, else the review. */
 export function firstUnfinishedStep(decisions: WeekDecision[]): PlanStep {
   const open = decisions.find((d) => !d.done);

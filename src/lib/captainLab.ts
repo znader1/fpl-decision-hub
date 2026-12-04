@@ -1,4 +1,4 @@
-import type { FplTeamRecommendation, FplTeamRecommendationPlayer } from "@/lib/fplAssistantApi";
+import type { FplOptimizedSquad, FplTeamRecommendation, FplTeamRecommendationPlayer } from "@/lib/fplAssistantApi";
 import { parseFixtureLabel as parseSharedFixtureLabel } from "./fixtureLabel";
 
 export type CaptainGoal = "safe" | "chase";
@@ -227,4 +227,41 @@ export function buildCaptainLab(rec: FplTeamRecommendation, goal: CaptainGoal, m
   // Done last so the copy above still reads candidates in xPts order.
   const ordered = [...candidates.filter((c) => c.current), ...candidates.filter((c) => !c.current)];
   return { candidates: ordered, znPickId, captainId, viceId, headline, subcopy, rankAware, ownershipBasis, eoEventId, projected };
+}
+
+/**
+ * The pitch's ZN Pick view with the Captain step's ZN Pick wearing the armband
+ * (the engine's own suggestion is plain highest-xPts and ignores the Protect /
+ * Chase goal), so the two never name different captains. The total is moved by
+ * the captain's xPts difference. Unchanged when he doesn't start in that view.
+ */
+export function withZnCaptain(rec: FplTeamRecommendation, capId: number | null): FplTeamRecommendation {
+  if (capId === null) return rec;
+  const relabel = <T extends FplOptimizedSquad | FplTeamRecommendation>(team: T): T => {
+    const starter = team.starting_xi.find((p) => p.player_id === capId);
+    if (!starter) return team;
+    const oldCapId =
+      ("horizon_gws" in team ? team.starting_xi.find((p) => p.is_captain_suggested)?.player_id : undefined) ?? team.captain_player_id;
+    if (oldCapId === capId) return team;
+    const oldCap = team.starting_xi.find((p) => p.player_id === oldCapId);
+    const viceId = team.vice_player_id === capId ? oldCapId : team.vice_player_id;
+    const mark = <P extends FplTeamRecommendationPlayer>(p: P): P => ({
+      ...p,
+      is_captain_suggested: p.player_id === capId,
+      is_vice_suggested: p.player_id === viceId,
+      is_captain: p.player_id === capId,
+      is_vice_captain: p.player_id === viceId,
+      multiplier: p.player_id === capId ? 2 : p.multiplier === 0 ? 0 : 1,
+    });
+    return {
+      ...team,
+      captain_player_id: capId,
+      vice_player_id: viceId,
+      projected_points_with_captain: oldCap ? round1(team.projected_points_with_captain - oldCap.xpts + starter.xpts) : team.projected_points_with_captain,
+      starting_xi: team.starting_xi.map(mark),
+      bench: team.bench.map(mark),
+    };
+  };
+  const out = relabel(rec);
+  return rec.squad_with_transfers ? { ...out, squad_with_transfers: relabel(rec.squad_with_transfers) } : out;
 }

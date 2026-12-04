@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Lightbulb } from "lucide-react";
+import { ArrowDown, ArrowUp, Lightbulb, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JerseyIcon } from "@/components/JerseyIcon";
-import type { PlayerLookup, ResolvedPlan } from "@/lib/gwPlan";
+import type { PlayerLookup, ResolvedPlan, ZnLineup } from "@/lib/gwPlan";
 
 export interface BenchMessage {
   text: string;
@@ -20,6 +20,9 @@ interface BenchStepProps {
   message: BenchMessage | null;
   /** Set when the bench isn't in ZN Pick's order (outfield subs by xPts). */
   onApplySuggested?: () => void;
+  /** ZN Pick's eleven when it differs from the plan's (null when they match). */
+  znLineup?: ZnLineup | null;
+  onUseZnLineup?: () => void;
 }
 
 const TONE: Record<BenchMessage["tone"], string> = {
@@ -31,9 +34,27 @@ const TONE: Record<BenchMessage["tone"], string> = {
 
 /** Step 3: bench rows (order badge, jersey, name · pos · xPts, ↑ ↓, Swap) plus the tip
  *  and the rule/outcome message. The pitch above it comes from Index. */
-export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMoveBench, autoSub, message, onApplySuggested }: BenchStepProps) {
+export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMoveBench, autoSub, message, onApplySuggested, znLineup, onUseZnLineup }: BenchStepProps) {
+  const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
+  const current = (["DEF", "MID", "FWD"] as const).map((pos) => resolved.xi.filter((id) => lookup[id]?.pos === pos).length).join("-");
   return (
     <section aria-label="Bench order" className="flex flex-col gap-3 lg:sticky lg:top-0">
+      {znLineup && onUseZnLineup && (
+        // Text carries the whole proposal (names, formation, gain); colour only frames it.
+        <div data-testid="zn-lineup" className="flex flex-col gap-2 rounded-xl border border-primary/40 bg-primary/[0.06] px-3.5 py-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-primary">
+            <Zap className="h-3.5 w-3.5" aria-hidden />
+            ZN Pick's lineup · {znLineup.formation.join("-")}
+            {znLineup.formation.join("-") !== current && <span className="normal-case tracking-normal text-muted-foreground">(yours: {current})</span>}
+          </div>
+          <p className="text-[13px] leading-snug text-foreground">
+            Start {znLineup.starts.map(name).join(", ")} instead of {znLineup.drops.map(name).join(", ")}: +{znLineup.gain.toFixed(1)} xPts this week.
+          </p>
+          <Button type="button" size="sm" className="h-9 self-start text-xs" onClick={onUseZnLineup}>
+            Use ZN Pick's lineup
+          </Button>
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Bench · 1st sub comes on first</h2>
       </div>

@@ -684,3 +684,60 @@ describe("wildcard transfers", () => {
     expect(transfersDecided({ ...draft, wildcardSquad: null })).toBe(false);
   });
 });
+
+import { znLineup, znLineupPatch } from "./gwPlan";
+
+describe("znLineup (ZN Pick's eleven for the plan's fifteen)", () => {
+  const seed = seedPlan(SQUAD);
+  const base = buildPlayerLookup(SQUAD, undefined);
+  const withX = (over: Record<number, number>) => {
+    const out = { ...base };
+    for (const [id, x] of Object.entries(over)) out[Number(id)] = { ...out[Number(id)], xpts: x };
+    return out;
+  };
+
+  it("is null when the plan already starts the best eleven", () => {
+    expect(znLineup(resolvePlan(seed, []), base)).toBeNull();
+  });
+  it("starts a better sub in his own position", () => {
+    const zn = znLineup(resolvePlan(seed, []), withX({ 13: 4.5 }))!;
+    expect(zn.starts).toEqual([13]);
+    expect(zn.drops).toEqual([4]);
+    expect(zn.gain).toBe(1.5);
+    expect(zn.formation).toEqual([3, 4, 3]);
+    expect(zn.bench[0]).toBe(12);
+  });
+  it("changes the formation when that projects more (3-4-3 → 3-5-2)", () => {
+    const zn = znLineup(resolvePlan(seed, []), withX({ 14: 4.6, 11: 3.5 }))!;
+    expect(zn.starts).toEqual([14]);
+    expect(zn.drops).toEqual([11]);
+    expect(zn.formation).toEqual([3, 5, 2]);
+  });
+  it("uses the engine's own eleven when it answered for these fifteen", () => {
+    const engine = { ...rec(undefined), starting_xi: [...XI.filter((p) => p.player_id !== 4), mkPlayer(13, "DEF", 3.5)], bench: [] } as FplTeamRecommendation;
+    engine.bench = [...BENCH.filter((p) => p.player_id !== 13), { ...mkPlayer(4, "DEF", 3), bench_order: 3 }];
+    const zn = znLineup(resolvePlan(seed, []), withX({ 13: 3.5 }), engine)!;
+    expect(zn.starts).toEqual([13]);
+    expect(zn.drops).toEqual([4]);
+  });
+  it("the patch moves an armband left on the bench to the best starters", () => {
+    const capOnFwd = { ...seed, cap: 11, vice: 5 };
+    const lookup = withX({ 14: 4.6, 11: 3.5 });
+    const zn = znLineup(resolvePlan(capOnFwd, []), lookup)!;
+    const patch = znLineupPatch(capOnFwd, zn, [], lookup);
+    expect(patch.xi).toContain(14);
+    expect(patch.bench).toContain(11);
+    expect(patch.cap).toBe(5);
+    expect(patch.vice).toBe(6);
+  });
+  it("maps buys back to the sellers the plan stores", () => {
+    const moves = detail().moves;
+    const made = { ...seed, transfer: "make" as const };
+    const lookup = { ...withX({ 13: 4.5 }), 99: mkPlayer(99, "FWD", 5.5) };
+    const zn = znLineup(resolvePlan(made, moves), lookup)!;
+    expect(zn.xi).toContain(99);
+    const patch = znLineupPatch(made, zn, moves, lookup);
+    expect(patch.xi).toContain(11);
+    expect(patch.xi).not.toContain(99);
+  });
+});

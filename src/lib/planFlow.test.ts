@@ -471,3 +471,23 @@ describe("footerFor with a wildcard", () => {
     expect(footerFor({ step: "confirm", plan: wc, decisions: dec(), warnings: [], gw: 29 }).disabled).toBe(false);
   });
 });
+
+import { shouldRunPickOnAdvance } from "./planFlow";
+
+describe("shouldRunPickOnAdvance (Start / Next opens a step with ZN Pick working)", () => {
+  const ok = { to: "transfers" as const, hasPlanRec: false, pending: false, canRecommend: true, planChip: "none" as const };
+  it("runs when Next leaves the chip step for Transfers with no answer yet", () => {
+    expect(shouldRunPickOnAdvance(ok)).toBe(true);
+    expect(shouldRunPickOnAdvance({ ...ok, to: "captain" })).toBe(true);
+    expect(shouldRunPickOnAdvance({ ...ok, planChip: "bench_boost" })).toBe(true);
+  });
+  it("never reruns an answer it already has, or while one is on its way", () => {
+    expect(shouldRunPickOnAdvance({ ...ok, hasPlanRec: true })).toBe(false);
+    expect(shouldRunPickOnAdvance({ ...ok, pending: true })).toBe(false);
+    expect(shouldRunPickOnAdvance({ ...ok, canRecommend: false })).toBe(false);
+  });
+  it("leaves steps that read the squad alone, and a wildcard plan's draft", () => {
+    for (const to of ["bench", "chip", "confirm", "squad", null] as const) expect(shouldRunPickOnAdvance({ ...ok, to })).toBe(false);
+    expect(shouldRunPickOnAdvance({ ...ok, planChip: "wildcard" })).toBe(false);
+  });
+});
