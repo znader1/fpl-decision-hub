@@ -62,14 +62,16 @@ input:-webkit-autofill:active {
 
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-    /* Fixture difficulty 1 (easiest) → 5 (hardest); the handoff's rose for
-       negatives is --fdr-4. Same values in both themes — they sit on tinted
-       backgrounds, not on the page. */
-    --fdr-1: 152 60% 45%;
-    --fdr-2: 152 50% 50%;
-    --fdr-3: 38 92% 55%;
-    --fdr-4: 348 80% 60%;
-    --fdr-5: 348 85% 52%;
+    /* Fixture difficulty 1 (easiest) → 5 (hardest) on a blue → orange scale,
+       which stays apart for red/green colour blindness (2026-12). Colour is
+       never the only signal: FixtureChip writes Easy / Medium / Hard and the
+       negatives that reuse --fdr-4 carry a sign or arrow. Same values in both
+       themes — they sit on tinted backgrounds, not on the page. */
+    --fdr-1: 214 85% 58%;
+    --fdr-2: 196 75% 50%;
+    --fdr-3: 220 9% 58%;
+    --fdr-4: 28 95% 55%;
+    --fdr-5: 12 88% 52%;
 
     --sidebar-background: 248 18% 94%;
     --sidebar-foreground: 248 25% 15%;
@@ -118,14 +120,16 @@ input:-webkit-autofill:active {
     --pitch-lines: 152 10% 45%;
     --player-card: 248 15% 13%;
 
-    /* Fixture difficulty 1 (easiest) → 5 (hardest); the handoff's rose for
-       negatives is --fdr-4. Same values in both themes — they sit on tinted
-       backgrounds, not on the page. */
-    --fdr-1: 152 60% 45%;
-    --fdr-2: 152 50% 50%;
-    --fdr-3: 38 92% 55%;
-    --fdr-4: 348 80% 60%;
-    --fdr-5: 348 85% 52%;
+    /* Fixture difficulty 1 (easiest) → 5 (hardest) on a blue → orange scale,
+       which stays apart for red/green colour blindness (2026-12). Colour is
+       never the only signal: FixtureChip writes Easy / Medium / Hard and the
+       negatives that reuse --fdr-4 carry a sign or arrow. Same values in both
+       themes — they sit on tinted backgrounds, not on the page. */
+    --fdr-1: 214 85% 58%;
+    --fdr-2: 196 75% 50%;
+    --fdr-3: 220 9% 58%;
+    --fdr-4: 28 95% 55%;
+    --fdr-5: 12 88% 52%;
 
     --sidebar-background: 248 20% 10%;
     --sidebar-foreground: 248 10% 85%;

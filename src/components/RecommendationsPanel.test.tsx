@@ -283,6 +283,21 @@ describe("RecommendationsPanel transfers tab wiring", () => {
     fireEvent.click(screen.getByRole("button", { name: /apply this move/i }));
     expect(onApply).toHaveBeenCalledWith(0);
   });
+
+  it("explains here and sends the decision to the plan step when onOpenStep is set", () => {
+    // 2026-12: the plan flow is the one place to decide; the panel shows the
+    // reasoning, no Apply, and one button into the step.
+    const onOpenStep = vi.fn();
+    render(<RecommendationsPanel recommendation={rec} appliedTransferCount={0} onOpenStep={onOpenStep} />);
+    expect(screen.getByRole("button", { name: /this week/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^transfers/i }));
+    expect(screen.queryByRole("button", { name: /apply this move/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /decide in the transfers step/i }));
+    expect(onOpenStep).toHaveBeenCalledWith("transfers");
+    fireEvent.click(screen.getByRole("button", { name: /chips/i }));
+    fireEvent.click(screen.getByRole("button", { name: /decide in the chip step/i }));
+    expect(onOpenStep).toHaveBeenCalledWith("chip");
+  });
 });
 
 describe("Summary tab with a GW plan", () => {

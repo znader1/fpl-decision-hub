@@ -1,3 +1,4 @@
+import { TrendArrow } from "@/components/TrendArrow";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ function ConflictChip({ names }: { names?: string[] }) {
   if (!names || names.length === 0) return null;
   return (
     <span
-      className="rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-400 whitespace-nowrap"
+      className="rounded bg-amber-500/15 px-1 text-[11px] text-amber-700 dark:text-amber-400 whitespace-nowrap"
       title="Plays against your own player this GW — their returns cancel each other's"
     >
       faces your {names.join(", ")}
@@ -70,7 +71,7 @@ function FitnessChip({ availability }: { availability?: { status: string; chance
       : AVAILABILITY_STATUS_WORD[availability.status] ?? availability.status;
   return (
     <span
-      className="rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-400 whitespace-nowrap"
+      className="rounded bg-amber-500/15 px-1 text-[11px] text-amber-700 dark:text-amber-400 whitespace-nowrap"
       title="Seller's availability risk"
     >
       {label}
@@ -137,7 +138,7 @@ function TransferMoveCard({ m, cost, hitCost, net, horizon, sellerHorizonXpts, a
               <span>({m.sell.team} £{m.sell.price.toFixed(1)})</span>
               <FitnessChip availability={m.sell_availability} />
               {m.forced_injury && (
-                <Badge variant="outline" className="border-destructive/50 px-1 py-0 text-[10px] text-destructive">flagged</Badge>
+                <Badge variant="outline" className="border-destructive/50 px-1 py-0 text-[11px] text-destructive">flagged</Badge>
               )}
               <span>· {cost === "free" ? "Free transfer" : `−${fmtHit(hitCost ?? HIT_COST)} hit`}</span>
             </div>
@@ -148,9 +149,10 @@ function TransferMoveCard({ m, cost, hitCost, net, horizon, sellerHorizonXpts, a
             data-testid="move-net"
             className={`text-lg font-black leading-none tabular-nums ${positive ? "text-accent" : "text-fdr-4"}`}
           >
+            <TrendArrow value={net} />
             {fmtGain(net)}
           </div>
-          <div className="mt-0.5 text-[10px] text-muted-foreground">net xPts</div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">net xPts</div>
         </div>
       </div>
 
@@ -243,7 +245,7 @@ function RunnerUps({ d }: { d: FplTransferVerdictDetail }) {
   const rest = list.slice(RUNNER_UPS_VISIBLE);
   return (
     <div data-testid="runner-ups" className="flex flex-col gap-1 border-t pt-1.5 mt-0.5">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{heading}</p>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{heading}</p>
       <ul className="space-y-0.5">
         {visible.map((m, i) => <RunnerUpRow singleGw={d.horizon.n === 1} key={i} m={m} index={startIndex + i} />)}
       </ul>
@@ -280,7 +282,7 @@ function LegacyVerdictBanner({ plan }: { plan: FplTransferPlanHorizon }) {
   return (
     <div data-testid="plan-verdict-banner" className={`rounded-lg border p-3 flex flex-col gap-1 ${TONE[plan.verdict]}`}>
       <div className="flex items-center gap-2">
-        <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider">{LABEL[plan.verdict]}</Badge>
+        <Badge variant="outline" className="text-[11px] font-bold uppercase tracking-wider">{LABEL[plan.verdict]}</Badge>
         {showFt && <span className="ml-auto text-xs text-muted-foreground">FT {plan.first_gw_ft_before}→{plan.first_gw_ft_after}</span>}
       </div>
       {plan.reasoning && <p className="text-xs leading-relaxed">{plan.reasoning}</p>}
@@ -343,7 +345,7 @@ export function DecisionCard({
 
   const header = (
     <div className="flex items-center gap-2">
-      <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider">{LABEL[d.action]}</Badge>
+      <Badge variant="outline" className="text-[11px] font-bold uppercase tracking-wider">{LABEL[d.action]}</Badge>
       <span className="ml-auto text-xs text-muted-foreground">FT {d.ft_before}→{d.ft_after}</span>
     </div>
   );

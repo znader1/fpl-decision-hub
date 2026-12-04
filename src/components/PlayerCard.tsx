@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { JerseyIcon } from "./JerseyIcon";
+import { availabilityBadge } from "@/lib/availabilityBadge";
 import { FixtureChip } from "./FixtureChip";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import type { FplPlayerAlert, FplPlayerScoreBreakdown } from "@/lib/fplAssistantApi";
@@ -150,13 +151,19 @@ export const PlayerCard = ({ player }: PlayerCardProps) => {
               isCaptain={player.isCaptain}
             />
             {player.isViceCaptain && (
-              <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-muted-foreground flex items-center justify-center text-[8px] font-bold text-background border border-background">
+              <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-muted-foreground flex items-center justify-center text-[10px] font-bold text-background border border-background">
                 V
               </div>
             )}
             {alerts.length > 0 && (
-              <div className="absolute -bottom-1 -right-1 min-w-4 h-4 rounded-full bg-amber-500 text-[9px] font-bold text-white flex items-center justify-center border border-background px-1">
-                {alerts.length}
+              // Availability reads as a word ("75%", "Doubt", "Out"), not just an
+              // amber dot; other alerts keep the count.
+              <div
+                data-testid="alert-badge"
+                title={alerts.map((x) => x.text).join(" ")}
+                className="absolute -bottom-1 -right-1 min-w-4 h-4 rounded-full bg-amber-500 text-[10px] font-bold leading-none text-black flex items-center justify-center border border-background px-1"
+              >
+                {availabilityBadge(alerts) ?? alerts.length}
               </div>
             )}
           </div>
@@ -179,10 +186,11 @@ export const PlayerCard = ({ player }: PlayerCardProps) => {
                   isHome={fixture.isHome}
                   difficulty={fixtureDifficulty}
                   extraCount={fixture.extraCount}
+                  compact
                   className="leading-none"
                 />
               ) : (
-                <span className="text-[9px] leading-none text-muted-foreground">{player.team}</span>
+                <span className="text-[10px] leading-none text-muted-foreground">{player.team}</span>
               )}
             </div>
             <div className="flex justify-center gap-1 whitespace-nowrap text-[10px] mt-0.5">

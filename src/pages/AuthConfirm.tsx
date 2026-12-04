@@ -1,3 +1,4 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,8 +34,8 @@ export default function AuthConfirm() {
       return;
     }
 
-    const validTypes = ["invite", "signup", "magiclink", "recovery", "email"];
-    const otp_type = validTypes.includes(type) ? type as any : "invite";
+    const validTypes: EmailOtpType[] = ["invite", "signup", "magiclink", "recovery", "email"];
+    const otp_type: EmailOtpType = validTypes.find((t) => t === type) ?? "invite";
 
     supabase.auth.verifyOtp({ token_hash, type: otp_type }).then(({ error }) => {
       if (error) setError(error.message);

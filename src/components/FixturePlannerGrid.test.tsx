@@ -48,11 +48,11 @@ describe("FixturePlannerGrid", () => {
     expect(body).toHaveLength(3);
     const saka = within(body[0]);
     expect(saka.getByText("Saka (C)")).toBeTruthy();
-    expect(saka.getByText("H-BHA(D1)")).toBeTruthy();
-    expect(saka.getByText("A-BRE(D2)")).toBeTruthy();
+    expect(saka.getByLabelText("BHA (H) Easy")).toBeTruthy();
+    expect(saka.getByLabelText("BRE (A) Easy")).toBeTruthy();
     expect(saka.getByText("13.0")).toBeTruthy();
     expect(saka.getByText("BLANK")).toBeTruthy();
-    expect(saka.getByTestId("row-total").textContent).toBe("20.4");
+    expect(saka.getByTestId("row-total").textContent).toBe("20.4▲ Top");
     expect(saka.getByTestId("row-total").className).toContain("text-primary"); // 10.2/GW
   });
 

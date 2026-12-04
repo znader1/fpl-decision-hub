@@ -41,7 +41,7 @@ export function HotTargets({ hotByPosition }: HotTargetsProps) {
       <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Hot targets</p>
       {hotRows.map(({ position, players }) => (
         <div key={position} className="rounded-xl border border-border bg-card/50 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{position}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{position}</p>
           <div className="space-y-2">
             {players.slice(0, 3).map((player) => {
               const hasXpts = typeof player.xpts === "number";
@@ -63,7 +63,7 @@ export function HotTargets({ hotByPosition }: HotTargetsProps) {
                           {formatPoints(player.xpts)} xPts
                         </p>
                         {hasHorizon && (
-                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
                             {formatPoints(player.xpts_horizon)} horizon
                           </p>
                         )}

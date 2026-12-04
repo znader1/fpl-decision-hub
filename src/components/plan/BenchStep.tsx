@@ -56,7 +56,7 @@ export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMov
         </div>
       )}
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Bench · 1st sub comes on first</h2>
+        <h2 className="text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Bench · 1st sub comes on first</h2>
       </div>
       {message && (
         <div role="status" className={`rounded-[10px] border px-3.5 py-2.5 text-[13px] font-semibold ${TONE[message.tone]}`}>

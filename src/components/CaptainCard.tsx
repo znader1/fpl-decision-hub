@@ -69,7 +69,7 @@ export function CaptainCard({ c, role, znPick, onMakeCaptain, onMakeVice, owners
               {c.team}
               {c.pos ? ` · ${c.pos}` : ""}
             </span>
-            {c.fixture && <FixtureChip opponent={c.fixture.opponent} isHome={c.fixture.isHome} difficulty={c.fixture.difficulty} className="text-[10px]" />}
+            {c.fixture && <FixtureChip opponent={c.fixture.opponent} isHome={c.fixture.isHome} difficulty={c.fixture.difficulty} className="text-[11px]" />}
           </div>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function CaptainCard({ c, role, znPick, onMakeCaptain, onMakeVice, owners
       </div>
 
       <div>
-        <div className="mb-1.5 flex justify-between text-[10px] font-semibold uppercase tracking-[.06em] text-muted-foreground">
+        <div className="mb-1.5 flex justify-between text-[11px] font-semibold uppercase tracking-[.06em] text-muted-foreground">
           <span>Likely range</span>
           <span className="tabular-nums">{hasRange ? `${c.p10}–${c.p90} pts` : "—"}</span>
         </div>
@@ -111,7 +111,7 @@ export function CaptainCard({ c, role, znPick, onMakeCaptain, onMakeVice, owners
 
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-[10px] bg-background/60 px-2.5 py-2">
-          <div className="text-[10px] font-semibold uppercase tracking-[.06em] text-muted-foreground">
+          <div className="text-[11px] font-semibold uppercase tracking-[.06em] text-muted-foreground">
             {ownershipBasis === "overall" ? "Ownership" : typeof eoEventId === "number" ? `Top 10k EO · GW${eoEventId}` : "Top 10k EO"}
           </div>
           <div className="mt-0.5 text-base font-extrabold tabular-nums text-foreground">
@@ -119,7 +119,7 @@ export function CaptainCard({ c, role, znPick, onMakeCaptain, onMakeVice, owners
           </div>
         </div>
         <div className="rounded-[10px] bg-background/60 px-2.5 py-2">
-          <div className="text-[10px] font-semibold uppercase tracking-[.06em] text-muted-foreground">Rank if he hauls</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[.06em] text-muted-foreground">Rank if he hauls</div>
           <div className={`mt-0.5 text-base font-extrabold tabular-nums ${c.bigGain ? "text-accent" : "text-foreground"}`}>
             {typeof c.rankGainIfHaul === "number" ? fmtRankSwing(c.rankGainIfHaul) : "—"}
           </div>

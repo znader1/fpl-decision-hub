@@ -220,7 +220,7 @@ export const OptimizeSquadDialog = ({ entryId, horizonGws, onApplied }: Optimize
                   <Card className="border-primary/30 bg-primary/[0.08] p-4 shadow-none">
                     <div className="flex items-center justify-between gap-4">
                       <div className="min-w-0">
-                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-primary/70">
+                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-primary/70">
                           Projected points ({preview.horizon_gws} GW)
                         </p>
                         <div className="flex items-baseline gap-2">
@@ -249,12 +249,12 @@ export const OptimizeSquadDialog = ({ entryId, horizonGws, onApplied }: Optimize
                     {POSITION_ORDER.filter((pos) => groupedSwaps[pos]?.length).map((pos) => (
                       <div key={pos} className="space-y-1.5">
                         <div className="flex items-center gap-2">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                             {POSITION_LABEL[pos]}
                           </p>
                           <Badge
                             variant="outline"
-                            className="h-4 border-border px-1.5 py-0 text-[10px]"
+                            className="h-4 border-border px-1.5 py-0 text-[11px]"
                           >
                             {pos}
                           </Badge>

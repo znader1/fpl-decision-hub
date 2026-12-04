@@ -309,7 +309,7 @@ export default function Landing() {
       <footer className="border-t border-white/[0.08] py-8 px-4 sm:px-6">
         <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-white/30">
           <div className="flex items-center gap-2 font-bold text-white/60">
-            <span className="flex h-6 w-6 items-center justify-center rounded bg-primary text-[10px] font-black text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded bg-primary text-[11px] font-black text-white">
               FPL
             </span>
             FPLedge

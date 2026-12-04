@@ -136,7 +136,7 @@ const League = () => {
             <Trophy className="h-6 w-6 text-primary" />
             Mini-league strategy
           </h1>
-          <Badge variant="outline" className="text-[10px]">Beta</Badge>
+          <Badge variant="outline" className="text-[11px]">Beta</Badge>
         </div>
 
         {!entryId && (
@@ -358,7 +358,7 @@ const League = () => {
                               const meta = lookup?.get(t.player_id);
                               return (
                                 <li key={i} className="flex gap-3 items-start">
-                                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
                                     {i + 1}
                                   </div>
                                   <div>
@@ -391,7 +391,7 @@ const League = () => {
                         )}
 
                         {strategy.narrative.model && (
-                          <p className="text-[10px] text-muted-foreground/40">
+                          <p className="text-[11px] text-muted-foreground/40">
                             {strategy.narrative.model}
                           </p>
                         )}

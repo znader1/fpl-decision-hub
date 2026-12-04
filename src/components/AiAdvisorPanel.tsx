@@ -118,20 +118,20 @@ export const AiAdvisorPanel = ({
       {answer && !loading && (
         <div className="rounded-md bg-card border border-border px-3 py-2.5 text-xs text-foreground leading-relaxed whitespace-pre-wrap">
           {lastQuestion && (
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">
               Q: {lastQuestion}
             </p>
           )}
           {answer.answer}
           <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-border/50">
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground">
               GW{answer.current_gw} · {(answer.latency_ms / 1000).toFixed(1)}s
             </span>
             <Button
               variant="ghost"
               size="sm"
               onClick={regenerate}
-              className="h-6 px-2 text-[10px]"
+              className="h-6 px-2 text-[11px]"
             >
               <RefreshCw className="h-3 w-3 mr-1" /> Regenerate
             </Button>

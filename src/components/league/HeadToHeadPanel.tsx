@@ -122,7 +122,7 @@ function Verdict({ d, them }: { d: HeadToHeadResponse; them: string }) {
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-md border border-border px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 truncate font-semibold">{value}</div>
       {hint && <div className="truncate text-[11px] text-muted-foreground">{hint}</div>}
     </div>
@@ -133,7 +133,7 @@ function Edge({ label, value, unit, digits = 1 }: { label: string; value: number
   const e = edgeView(value, digits);
   return (
     <div className="rounded-md border border-border px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
       <div
         className={cn(
           "mt-0.5 font-semibold tabular-nums",
@@ -143,7 +143,7 @@ function Edge({ label, value, unit, digits = 1 }: { label: string; value: number
         )}
       >
         {e.text}
-        {(e.side === "you" || e.side === "them") && <span className="ml-1 text-[10px] font-normal text-muted-foreground">{unit}</span>}
+        {(e.side === "you" || e.side === "them") && <span className="ml-1 text-[11px] font-normal text-muted-foreground">{unit}</span>}
       </div>
     </div>
   );
@@ -179,13 +179,13 @@ function Group({ kind, players }: { kind: H2HGroup; players: HeadToHeadPlayer[] 
               <li key={p.id} className="flex items-center gap-2 py-1.5">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{p.name}</div>
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {p.pos} {p.team}
                     {p.xpts != null && ` · ${p.xpts.toFixed(1)} xPts`}
                     {p.points != null && ` · ${p.points} pts`}
                   </div>
                 </div>
-                {note && <Badge variant="outline" className="shrink-0 text-[10px]">{note}</Badge>}
+                {note && <Badge variant="outline" className="shrink-0 text-[11px]">{note}</Badge>}
               </li>
             );
           })}
