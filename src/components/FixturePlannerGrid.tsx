@@ -1,3 +1,4 @@
+import { ArrowLeftRight, Undo2 } from "lucide-react";
 import { JerseyIcon } from "@/components/JerseyIcon";
 import { FixtureChip } from "@/components/FixtureChip";
 import { totalTone, type ColumnTag, type PlannerRow } from "@/lib/fixturePlanner";
@@ -7,6 +8,10 @@ interface FixturePlannerGridProps {
   gws: number[];
   horizon: number;
   tags: Array<{ gw: number; tag: ColumnTag }>;
+  /** Shows a "Swap" button on each row (trial transfers). */
+  onSwap?: (row: PlannerRow) => void;
+  /** Shows "Undo" on a swapped-in row. */
+  onUndoSwap?: (row: PlannerRow) => void;
 }
 
 const TOTAL_TONE: Record<ReturnType<typeof totalTone>, string> = {
@@ -25,13 +30,13 @@ const CELL_BG: Record<number, string> = {
 
 /** The 6-GW heatmap of all 15: one row per player, one tinted cell per GW with
  *  the fixture chip(s) over that GW's xPts, and the horizon total on the right. */
-export function FixturePlannerGrid({ rows, gws, horizon, tags }: FixturePlannerGridProps) {
+export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwap }: FixturePlannerGridProps) {
   const tagByGw = new Map(tags.map((t) => [t.gw, t.tag]));
   return (
-    <table data-testid="planner-grid" className="w-full border-separate [border-spacing:4px_0] text-sm" style={{ minWidth: 170 + gws.length * 72 + 64 }}>
+    <table data-testid="planner-grid" className="w-full border-separate [border-spacing:4px_0] text-sm" style={{ minWidth: (onSwap ? 220 : 170) + gws.length * 72 + 64 }}>
       <thead>
         <tr>
-          <th scope="col" className="w-[170px] pb-1.5 text-left align-bottom text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">
+          <th scope="col" className={`${onSwap ? "w-[220px]" : "w-[170px]"} pb-1.5 text-left align-bottom text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground`}>
             Player
           </th>
           {gws.map((gw, i) => {
@@ -77,13 +82,43 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags }: FixturePlannerG
               <td className={`rounded-l-[10px] py-1 pl-1.5 pr-1 ${r.gapBefore ? (r.gapBefore === 14 ? "pt-[18px]" : "pt-3") : ""}`}>
                 <div className="flex items-center gap-2">
                   <JerseyIcon team={r.team} size="sm" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className={`truncate text-[13px] font-semibold ${r.isBench ? "text-muted-foreground" : "text-foreground"}`}>
+                      {r.swappedFor && (
+                        <span className="mr-1 rounded border border-primary/60 px-1 text-[9px] font-bold tracking-[.04em] text-primary">IN</span>
+                      )}
                       {r.name}
                       {r.isCaptain ? " (C)" : ""}
                     </div>
-                    <div className="text-[10px] text-muted-foreground">{r.isBench ? `Bench · ${r.pos}` : r.pos}</div>
+                    <div className="truncate text-[10px] text-muted-foreground">
+                      {r.isBench ? `Bench · ${r.pos}` : r.pos}
+                      {r.swappedFor ? ` · for ${r.swappedFor.name}` : ""}
+                    </div>
                   </div>
+                  {(onSwap || (r.swappedFor && onUndoSwap)) && (
+                    <div className="flex shrink-0 flex-col items-end gap-0.5">
+                      {onSwap && (
+                        <button
+                          type="button"
+                          onClick={() => onSwap(r)}
+                          aria-label={`Swap ${r.name}`}
+                          className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                        >
+                          <ArrowLeftRight className="h-3 w-3" aria-hidden /> Swap
+                        </button>
+                      )}
+                      {r.swappedFor && onUndoSwap && (
+                        <button
+                          type="button"
+                          onClick={() => onUndoSwap(r)}
+                          aria-label={`Undo: bring back ${r.swappedFor.name}`}
+                          className="inline-flex items-center gap-1 px-1.5 text-[10px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        >
+                          <Undo2 className="h-3 w-3" aria-hidden /> Undo
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </td>
               {r.cells.map((c) => {

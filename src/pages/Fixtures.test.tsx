@@ -12,6 +12,7 @@ const api = {
   fetchFixtureDifficulty: vi.fn(),
   fetchChipPlan: vi.fn(),
   fetchTeamRecommendation: vi.fn(),
+  fetchPlayerPool: vi.fn(),
 };
 vi.mock("@/lib/fplAssistantApi", async (orig) => ({
   ...(await orig<typeof import("@/lib/fplAssistantApi")>()),
@@ -20,18 +21,31 @@ vi.mock("@/lib/fplAssistantApi", async (orig) => ({
   fetchFixtureDifficulty: (...a: unknown[]) => api.fetchFixtureDifficulty(...a),
   fetchChipPlan: (...a: unknown[]) => api.fetchChipPlan(...a),
   fetchTeamRecommendation: (...a: unknown[]) => api.fetchTeamRecommendation(...a),
+  fetchPlayerPool: (...a: unknown[]) => api.fetchPlayerPool(...a),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, signOut: vi.fn() }) }));
 vi.mock("@/hooks/useProfile", () => ({ useProfile: () => ({ profile: null }) }));
 
 const gws = [29, 30, 31, 32, 33, 34];
 const cell = (opp: string) => ({ opponents: [{ opp_id: 1, opp_short: opp, home: true, difficulty: 2, band: "easy", color: "#0f0" }], difficulty: 2, count: 1, blank: false });
-const teams = [...new Set([...SAMPLE_TEAM_RECOMMENDATION.starting_xi, ...SAMPLE_TEAM_RECOMMENDATION.bench].map((p) => p.team_short))];
+const teams = [...new Set([...SAMPLE_TEAM_RECOMMENDATION.starting_xi, ...SAMPLE_TEAM_RECOMMENDATION.bench].map((p) => p.team_short)), "ZZZ"];
 const ticker = {
   gw_start: 29, horizon_gws: 6, gws,
   teams: teams.map((t, i) => ({ team_id: i, team_short: t, avg_difficulty: 2, sum_difficulty: 12, n_fixtures: 6, band: "easy", color: "#0f0",
     gws: Object.fromEntries(gws.map((g) => [String(g), cell("OPP")])) })),
   easiest_runs: [], hardest_runs: [],
+};
+
+const squadPlayers = [...SAMPLE_TEAM_RECOMMENDATION.starting_xi, ...SAMPLE_TEAM_RECOMMENDATION.bench];
+const flat = (x: number) => Object.fromEntries(gws.map((g) => [String(g), x]));
+const target = SAMPLE_TEAM_RECOMMENDATION.starting_xi.find((p) => !p.is_captain && p.pos !== "GKP")!;
+const pool = {
+  gws,
+  xpts_source: "model",
+  players: [
+    ...squadPlayers.map((p) => ({ player_id: p.player_id, web_name: p.web_name, pos: p.pos, team_short: p.team_short, price_m: 5.0, status: "a", xpts: flat(3), xpts_total: 18 })),
+    { player_id: 9001, web_name: "Newman", pos: target.pos, team_short: "ZZZ", price_m: 5.0, status: "d", chance: 75, xpts: flat(6), xpts_total: 36 },
+  ],
 };
 
 const renderPage = (path = "/app/fixtures") => {
@@ -52,6 +66,7 @@ beforeEach(() => {
   api.fetchFixtureDifficulty.mockResolvedValue(ticker);
   api.fetchChipPlan.mockResolvedValue({ entry_id: 588004, current_gw: 29, chips_remaining: [], horizon_model_gws: 6, recommendations: [], nudge: null, transfer_context: { planned_transfers_net_gain: 0, wc_alternative_gw: null } });
   api.fetchTeamRecommendation.mockImplementation(() => new Promise(() => {}));
+  api.fetchPlayerPool.mockResolvedValue(pool);
 });
 afterEach(() => {
   cleanup();
@@ -101,6 +116,43 @@ describe("Fixture Planner page", () => {
     expect(screen.queryByText(/couldn't reach/i)).toBeNull();
     expect(api.fetchFixtureDifficulty.mock.calls[0][0]).toEqual({ horizon_gws: 6 });
     expect(api.fetchSquad).toHaveBeenCalledWith(expect.objectContaining({ eventId: 29 }), expect.anything());
+  });
+
+  it("swaps a player for another, shows the trial's gain, remembers it and undoes it", async () => {
+    const { unmount } = renderPage();
+    const grid = await screen.findByTestId("planner-grid");
+    fireEvent.click(await within(grid).findByRole("button", { name: `Swap ${target.web_name}` }));
+    const list = await screen.findByRole("list", { name: "Players you can bring in" });
+    const newman = within(list).getAllByTestId("swap-candidate")[0];
+    expect(newman.textContent).toContain("Newman");
+    expect(newman.textContent).toContain("75% fit");
+    expect(newman.textContent).toContain("GW29 OPP (H) Easy");
+    expect(newman.textContent).toContain("+18.0 vs out");
+    fireEvent.click(within(newman).getByRole("button", { name: "Bring in" }));
+
+    await waitFor(() => expect(within(grid).getByText("Newman")).toBeTruthy());
+    expect(within(grid).getByText("IN")).toBeTruthy();
+    expect(within(grid).getByText(new RegExp(`for ${target.web_name}`))).toBeTruthy();
+    expect(screen.getByTestId("swap-summary").textContent).toContain("+18.0 xPts over 6 GWs");
+    expect(screen.getByTestId("swap-summary").textContent).toContain("1 trial transfer");
+    expect(localStorage.getItem("fpl_planner_swaps:588004:29")).toBe(JSON.stringify([{ outId: target.player_id, inId: 9001 }]));
+
+    unmount();
+    renderPage();
+    const again = await screen.findByTestId("planner-grid");
+    await waitFor(() => expect(within(again).getByText("Newman")).toBeTruthy());
+    fireEvent.click(within(again).getByRole("button", { name: `Undo: bring back ${target.web_name}` }));
+    await waitFor(() => expect(within(again).queryByText("Newman")).toBeNull());
+    expect(screen.queryByTestId("swap-summary")).toBeNull();
+    expect(localStorage.getItem("fpl_planner_swaps:588004:29")).toBeNull();
+  });
+
+  it("hides Swap when the player list fails and offers a retry", async () => {
+    api.fetchPlayerPool.mockRejectedValue(new Error("502"));
+    renderPage();
+    const grid = await screen.findByTestId("planner-grid");
+    expect(await screen.findByText(/needs the player list/)).toBeTruthy();
+    expect(within(grid).queryByRole("button", { name: /^Swap / })).toBeNull();
   });
 
   it("prompts to link a team when no entry id is known", async () => {
