@@ -66,6 +66,11 @@ export interface GwPlan {
   /** ZN Pick's choices the plan took by itself (captain plan id, lineup key):
    *  they keep following ZN Pick until the user changes them. */
   zn?: { cap?: number; lineup?: string } | null;
+  /** The moves "make" applied, as ZN Pick last gave them, and their hit. ZN
+   *  Pick's answer isn't kept across a reload or a tab switch, so without this
+   *  a saved transfer showed nothing until a rerun, and a rerun could change
+   *  it. A saved (locked) plan keeps these over a fresh answer. */
+  made?: { moves: FplTransferVerdictMove[]; hitCost: number } | null;
 }
 
 export interface CustomMoves {
@@ -87,7 +92,7 @@ export interface Armband {
 
 export type PlanPatch = Partial<GwPlan> | ((plan: GwPlan) => Partial<GwPlan>);
 
-const NON_MATERIAL: ReadonlySet<keyof GwPlan> = new Set(["reviewed", "locked"]);
+const NON_MATERIAL: ReadonlySet<keyof GwPlan> = new Set(["reviewed", "locked", "made"]);
 
 export function seedPlan(squad: FplSquad): GwPlan {
   const xi = squad.starting_xi.map((p) => p.player_id);
@@ -365,6 +370,40 @@ export function makeMoves(
   return d.action === "roll" ? d.roll_alternative?.moves ?? [] : d.moves;
 }
 
+/** A "make" plan reads its stored moves: with no answer from ZN Pick to read
+ *  (after a reload or a tab switch), or once saved, so a rerun never changes
+ *  a saved transfer under the user. */
+export function usesMadeMoves(plan: GwPlan, rec: FplTeamRecommendation | undefined): boolean {
+  if (plan.transfer !== "make" || plan.custom?.moves.length || !plan.made?.moves.length) return false;
+  return plan.locked || !rec?.transfer_plan_horizon?.verdict_detail;
+}
+
+/** The moves a plan's transfer decision applies: the Planner's own moves, the
+ *  stored ones (usesMadeMoves), else ZN Pick's answer (or the chosen runner-up). */
+export function planMovesFor(
+  plan: GwPlan,
+  rec: FplTeamRecommendation | undefined,
+  pick: GwPlan["pick"],
+): FplTransferVerdictMove[] {
+  if (usesMadeMoves(plan, rec)) return plan.made!.moves;
+  return makeMoves(rec, pick, plan.custom);
+}
+
+/** The `made` patch that records what an unsaved "make" plan applies now, or
+ *  null when it is already recorded (or there is nothing to record). */
+export function madeMovesPatch(
+  plan: GwPlan,
+  rec: FplTeamRecommendation | undefined,
+  pick: GwPlan["pick"],
+): Partial<GwPlan> | null {
+  if (plan.transfer !== "make" || plan.locked || plan.custom?.moves.length) return null;
+  if (!rec?.transfer_plan_horizon?.verdict_detail) return null;
+  const moves = makeMoves(rec, pick);
+  const hitCost = planHitCost({ ...plan, made: null }, rec);
+  const made = moves.length ? { moves, hitCost } : null;
+  return JSON.stringify(made) === JSON.stringify(plan.made ?? null) ? null : { made };
+}
+
 /** The plan's runner-up pick is gone from a fresh recommendation (a rerun ranked
  *  other moves): "make" would silently apply ZN Pick's move under a stale pick. */
 export function pickIsStale(plan: GwPlan, rec: FplTeamRecommendation | undefined): boolean {
@@ -376,6 +415,7 @@ export function pickIsStale(plan: GwPlan, rec: FplTeamRecommendation | undefined
 /** The hit a "make" plan pays: the verdict's own, or −4 for a runner-up with no FT left. */
 export function planHitCost(plan: GwPlan, rec: FplTeamRecommendation | undefined): number {
   if (plan.custom?.moves.length) return plan.custom.hitCost;
+  if (usesMadeMoves(plan, rec)) return plan.made!.hitCost;
   const d = rec?.transfer_plan_horizon?.verdict_detail;
   if (!d) return 0;
   return plan.pick ? (d.ft_before === 0 ? 4 : 0) : d.hit_cost;
@@ -499,6 +539,7 @@ export function buildPlayerLookup(
   rec: FplTeamRecommendation | undefined,
   wildcardSquad?: FplTeamRecommendationPlayer[] | null,
   custom?: CustomMoves | null,
+  made?: FplTransferVerdictMove[] | null,
 ): PlayerLookup {
   const out: PlayerLookup = {};
   const add = (players: FplTeamRecommendationPlayer[] | undefined | null) => {
@@ -517,7 +558,7 @@ export function buildPlayerLookup(
     for (const p of [...rec.squad_with_transfers.starting_xi, ...rec.squad_with_transfers.bench]) if (!out[p.player_id]) out[p.player_id] = p;
   }
   const d = rec?.transfer_plan_horizon?.verdict_detail;
-  for (const m of [...(custom?.moves ?? []), ...makeMoves(rec), ...(d?.runner_ups ?? [])]) {
+  for (const m of [...(custom?.moves ?? []), ...(made ?? []), ...makeMoves(rec), ...(d?.runner_ups ?? [])]) {
     if (out[m.buy.id]) continue;
     const seller = out[m.sell.id];
     out[m.buy.id] = {

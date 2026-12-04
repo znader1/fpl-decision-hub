@@ -14,8 +14,10 @@ import {
   buildTodo,
   countChanges,
   isPlanStep,
-  makeMoves,
+  madeMovesPatch,
   moveBench,
+  planMovesFor,
+  usesMadeMoves,
   projectPlan,
   resolvePlan,
   swapCheck,
@@ -170,18 +172,6 @@ const getInitialChipPlayEventId = () => {
   return undefined;
 };
 
-const getInitialIncludeTransfers = () => {
-  const fromQuery = new URLSearchParams(window.location.search).get("include_transfers");
-  if (fromQuery === "true") return true;
-  if (fromQuery === "false") return false;
-
-  const fromStorage = localStorage.getItem("fpl_include_transfers");
-  if (fromStorage === "true") return true;
-  if (fromStorage === "false") return false;
-
-  return true;
-};
-
 const getInitialCaptainGoal = (): CaptainGoal => (localStorage.getItem("fpl_captain_goal") === "safe" ? "safe" : "chase");
 
 const Index = () => {
@@ -207,7 +197,9 @@ const Index = () => {
     () => typeof window === "undefined" || localStorage.getItem("fpl_prioritize_injured") !== "false"
   );
   const [chipPlayEventId, setChipPlayEventId] = useState<number | undefined>(getInitialChipPlayEventId);
-  const [includeTransfers, setIncludeTransfers] = useState(getInitialIncludeTransfers);
+  // Always on: the plan flow's Transfers step is built from the transfer advice,
+  // and with it off the step could only offer Roll (review, 2026-12-04).
+  const includeTransfers = true;
   const [pitchMode, setPitchMode] = useState<PitchMode>("squad");
   const [didApplyNextGwDefault, setDidApplyNextGwDefault] = useState(hasExplicitGwQuery);
 
@@ -474,21 +466,27 @@ const Index = () => {
       } else {
         localStorage.removeItem("fpl_chip_play_event_id");
       }
-      localStorage.setItem("fpl_include_transfers", String(includeTransfers));
       localStorage.setItem("fpl_differential", String(differential));
       localStorage.setItem("fpl_prioritize_injured", String(prioritizeInjured));
     } catch {
       // ignore
     }
-  }, [entryId, selectedGW, horizonGws, chipStrategy, chipPlayEventId, includeTransfers,
+  }, [entryId, selectedGW, horizonGws, chipStrategy, chipPlayEventId, differential,
       nextEventQuery.isSuccess, prioritizeInjured]);
 
   // Set by a chip pick that changes the strategy: the wildcard draft has to be
   // fetched even when ZN Pick hasn't run yet this session.
   const runOnStrategyChange = useRef(false);
+  // Set by the Transfers step's horizon control, which reruns for the deadline
+  // GW itself (pendingHorizonRerun): this effect must not run a second request.
+  const skipSettingsRerun = useRef(false);
   useEffect(() => {
     const forced = runOnStrategyChange.current;
     runOnStrategyChange.current = false;
+    if (skipSettingsRerun.current) {
+      skipSettingsRerun.current = false;
+      return;
+    }
     if (!recommendationMutation.data && !forced) return;
     if (recommendationMutation.isPending) return;
 
@@ -507,7 +505,9 @@ const Index = () => {
       })
     );
     recommendationView();
-  }, [horizonGws, chipStrategy, includeTransfers]);
+    // Every setting the request carries reruns an answer already on screen, so
+    // a toggle never leaves stale advice until the next click.
+  }, [horizonGws, chipStrategy, prioritizeInjured, differential]);
 
   // Don't render the app until we know which GW to show — avoids the fallback flash.
   const gwResolved = selectedGW !== null;
@@ -573,16 +573,24 @@ const Index = () => {
   // A saved (locked) plan isn't rewritten by the stale-pick effect; read past a stale pick here too.
   const planPick = plan && !pickIsStale(plan, planRec) ? plan.pick ?? null : null;
   const planCustom = plan?.custom ?? null;
-  const planMoves = useMemo(() => makeMoves(planRec, planPick, planCustom), [planRec, planPick, planCustom]);
+  // A "make" plan keeps the moves it applied (plan.made): ZN Pick's answer is
+  // gone after a reload or a tab switch, and a saved plan must not change on a rerun.
+  const movesFromMade = plan ? usesMadeMoves(plan, planRec) : false;
+  const planMoves = useMemo(
+    () => (plan ? planMovesFor(plan, planRec, planPick) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planRec, planPick, planCustom, plan?.transfer, plan?.made, plan?.locked],
+  );
   const planWildcardSquad = plan?.wildcardSquad;
+  const planMade = plan?.transfer === "make" ? plan.made?.moves ?? null : null;
   const playerLookup = useMemo(
-    () => buildPlayerLookup(latestSquad ?? squadQuery.data, planRec, planWildcardSquad, planCustom),
-    [latestSquad, squadQuery.data, planRec, planWildcardSquad, planCustom],
+    () => buildPlayerLookup(latestSquad ?? squadQuery.data, planRec, planWildcardSquad, planCustom, planMade),
+    [latestSquad, squadQuery.data, planRec, planWildcardSquad, planCustom, planMade],
   );
   const resolvedPlan = useMemo(() => (plan ? resolvePlan(plan, planMoves, playerLookup) : null), [plan, planMoves, playerLookup]);
   // Derived, never stored: "make" applies the verdict's moves, nothing else does.
   // The backend's step squads follow ZN Pick's moves, so a picked runner-up uses none.
-  const appliedTransferCount = plan?.transfer === "make" && !planPick && !planCustom ? planMoves.length : 0;
+  const appliedTransferCount = plan?.transfer === "make" && !planPick && !planCustom && !movesFromMade ? planMoves.length : 0;
   const { canUseWildcardDrafter } = useEntitlement();
   const chipOpts = useMemo(
     () =>
@@ -739,8 +747,14 @@ const Index = () => {
       return;
     }
     const patch = reconcilePromotion(plan, planMoves, playerLookup) ?? reconcileArmband(plan, planMoves, playerLookup);
-    if (patch) setPlan(patch);
-  }, [plan, planRec, planMoves, playerLookup, setPlan]);
+    if (patch) {
+      setPlan(patch);
+      return;
+    }
+    // Record what "make" applies, so it survives a reload and a saved plan keeps it.
+    const made = madeMovesPatch(plan, planRec, planPick);
+    if (made) setPlan(made);
+  }, [plan, planRec, planPick, planMoves, playerLookup, setPlan]);
   // ZN Pick's eleven for the plan's fifteen: the Bench step proposes it, so the
   // saved plan and the pitch's ZN Pick view no longer disagree on the formation.
   const znXi = useMemo(() => (resolvedPlan ? znLineup(resolvedPlan, playerLookup, planRec) : null), [resolvedPlan, playerLookup, planRec]);
@@ -1030,18 +1044,17 @@ const Index = () => {
 
   const parameterProps = {
     entryId,
-    onEntryIdChange: setEntryAndReset,
+    onEntryIdSubmit: (raw: string) => handleEntryIdSubmit(raw),
     horizonGws,
     onHorizonGwsChange: setHorizonGws,
     chipStrategy,
+    planChip: plan?.chip ?? null,
     // The chip is picked only in the Chip step (2026-12, one place per decision).
     onOpenChipStep: () => goStep("chip"),
     differential,
     onDifferentialChange: setDifferential,
     prioritizeInjured,
     onPrioritizeInjuredChange: setPrioritizeInjured,
-    includeTransfers,
-    onIncludeTransfersChange: setIncludeTransfers,
     canRecommend,
     isRecommending: recommendationMutation.isPending,
     isLiveGw,
@@ -1245,6 +1258,8 @@ const Index = () => {
                   onHorizonChange={(h) => {
                     // A 1-GW horizon judges this week alone (an injured starter
                     // out for one match is a real move); the rerun uses it.
+                    if (h === horizonGws) return;
+                    skipSettingsRerun.current = true;
                     setHorizonGws(h);
                     setPendingHorizonRerun(true);
                   }}

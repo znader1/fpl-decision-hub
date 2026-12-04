@@ -405,6 +405,12 @@ describe("showChipNudge", () => {
     expect(showChipNudge({ chip: "triple_captain", event_id: 9, ev_gain: 6 }, "triple_captain", null)).toBe(false);
   });
 
+  it("hides a Bench Boost / Triple Captain nudge once the plan plays it", () => {
+    const nudge = { chip: "bench_boost" as const, event_id: 9, ev_gain: 8 };
+    expect(showChipNudge(nudge, "none", "bench_boost")).toBe(false);
+    expect(showChipNudge(nudge, "none", "triple_captain")).toBe(true);
+  });
+
   it("nothing to show without a nudge", () => {
     expect(showChipNudge(null, "none", null)).toBe(false);
   });

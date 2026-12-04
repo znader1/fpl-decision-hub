@@ -815,3 +815,50 @@ describe("ZN Pick chosen by default (Captain and Bench steps)", () => {
     expect(znLineupDefault(seed, null)).toEqual({ zn: { lineup: lineupKey(seed) } });
   });
 });
+
+import { madeMovesPatch, planMovesFor, usesMadeMoves } from "./gwPlan";
+
+describe("made moves (a saved transfer survives a reload)", () => {
+  const make: GwPlan = { ...seedPlan(SQUAD), transfer: "make" };
+  const other = detail({
+    moves: [{ sell: { id: 10, name: "P10", team: "AAA", price: 6 }, buy: { id: 77, name: "Isak", team: "NEW", price: 8 }, this_gw_gain: 1, horizon_gain: 3 }],
+    hit_cost: 4,
+  });
+
+  it("records ZN Pick's moves and hit on an unsaved make plan, once", () => {
+    const patch = madeMovesPatch(make, rec(detail()), null);
+    expect(patch?.made?.moves.map((m) => m.buy.id)).toEqual([99]);
+    expect(patch?.made?.hitCost).toBe(0);
+    expect(madeMovesPatch({ ...make, ...patch }, rec(detail()), null)).toBeNull();
+  });
+
+  it("records nothing for roll, a saved plan, Planner moves or with no answer", () => {
+    expect(madeMovesPatch({ ...make, transfer: "roll" }, rec(detail()), null)).toBeNull();
+    expect(madeMovesPatch({ ...make, locked: true }, rec(detail()), null)).toBeNull();
+    expect(madeMovesPatch(make, undefined, null)).toBeNull();
+    const custom = { moves: detail().moves, hitCost: 0, horizonGws: 3 };
+    expect(madeMovesPatch({ ...make, custom }, rec(detail()), null)).toBeNull();
+  });
+
+  it("uses the stored moves when ZN Pick hasn't answered (reload, tab switch)", () => {
+    const saved = { ...make, made: { moves: detail().moves, hitCost: 0 } };
+    expect(usesMadeMoves(saved, undefined)).toBe(true);
+    expect(planMovesFor(saved, undefined, null).map((m) => m.buy.id)).toEqual([99]);
+    const lookup = buildPlayerLookup(SQUAD, undefined, null, null, saved.made.moves);
+    expect(lookup[99]?.web_name).toBe("Solanke");
+    expect(resolvePlan(saved, planMovesFor(saved, undefined, null), lookup).xi).toContain(99);
+  });
+
+  it("a saved plan keeps its moves and hit over a fresh answer; an unsaved one follows ZN Pick", () => {
+    const saved = { ...make, locked: true, made: { moves: detail().moves, hitCost: 0 } };
+    expect(planMovesFor(saved, rec(other), null).map((m) => m.buy.id)).toEqual([99]);
+    expect(planHitCost(saved, rec(other))).toBe(0);
+    const open = { ...saved, locked: false };
+    expect(planMovesFor(open, rec(other), null).map((m) => m.buy.id)).toEqual([77]);
+    expect(planHitCost(open, rec(other))).toBe(4);
+  });
+
+  it("recording the moves doesn't reopen a saved plan", () => {
+    expect(applyPatch({ ...make, locked: true }, { made: null }).locked).toBe(true);
+  });
+});
