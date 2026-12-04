@@ -215,6 +215,25 @@ describe("BenchStep", () => {
     expect(rows[1].textContent).toContain("FWD · ");
   });
 
+  it("proposes ZN Pick's lineup in words (names, formation, gain) and applies it", () => {
+    const [benchGk, sub] = r.bench;
+    void benchGk;
+    const drop = r.xi.find((id) => lookup[id].pos === lookup[sub].pos && id !== r.cap)!;
+    const zn = { xi: r.xi.map((id) => (id === drop ? sub : id)), bench: r.bench, formation: [4, 4, 2] as [number, number, number], starts: [sub], drops: [drop], gain: 1.2 };
+    const onUse = vi.fn();
+    render(<BenchStep resolved={r} lookup={lookup} swapSelection={null} onSwapSelect={() => {}} onMoveBench={() => {}} autoSub="" message={null} znLineup={zn} onUseZnLineup={onUse} />);
+    const card = screen.getByTestId("zn-lineup");
+    expect(card.textContent).toContain("4-4-2");
+    expect(card.textContent).toContain(`Start ${lookup[sub].web_name} instead of ${lookup[drop].web_name}: +1.2 xPts`);
+    fireEvent.click(within(card).getByRole("button", { name: "Use ZN Pick's lineup" }));
+    expect(onUse).toHaveBeenCalled();
+  });
+
+  it("shows no lineup card when ZN Pick agrees", () => {
+    render(<BenchStep resolved={r} lookup={lookup} swapSelection={null} onSwapSelect={() => {}} onMoveBench={() => {}} autoSub="" message={null} znLineup={null} onUseZnLineup={() => {}} />);
+    expect(screen.queryByTestId("zn-lineup")).toBeNull();
+  });
+
   it("shows Cancel on the selected row and the message box", () => {
     render(
       <BenchStep

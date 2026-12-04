@@ -619,3 +619,84 @@ export function parseStoredPlan(raw: string | null): StoredPlan | null {
     return null;
   }
 }
+
+// ---- ZN Pick's lineup ---------------------------------------------------------
+
+export interface ZnLineup {
+  /** Shown ids (buys as buys): ZN Pick's eleven and bench [GK, subs by xPts]. */
+  xi: number[];
+  bench: number[];
+  formation: [number, number, number];
+  /** Starters ZN Pick brings in / leaves out, against the plan's eleven. */
+  starts: number[];
+  drops: number[];
+  /** This-GW xPts the eleven gains (before the captain). */
+  gain: number;
+}
+
+const sameSet = (a: number[], b: number[]) => a.length === b.length && idSet(a) === idSet(b);
+const ELEVEN_MIN: Record<Exclude<FplPosition, "GKP">, number> = { DEF: 3, MID: 2, FWD: 1 };
+
+/**
+ * The eleven ZN Pick would start from the plan's fifteen. When the engine
+ * answered for exactly these fifteen (its own squad or one of its transfer
+ * steps), its eleven is used, so the plan and the pitch's ZN Pick view agree;
+ * otherwise (a roll, a picked runner-up, a wildcard draft) the best legal
+ * eleven by this week's xPts. Null when it matches the plan's eleven, gains
+ * nothing, or any of the fifteen has no projection.
+ */
+export function znLineup(r: ResolvedPlan, lookup: PlayerLookup, rec?: FplTeamRecommendation): ZnLineup | null {
+  const all = [...r.xi, ...r.bench];
+  if (all.length !== 15 || all.some((id) => typeof lookup[id]?.xpts !== "number")) return null;
+  const xp = (id: number) => lookup[id]!.xpts;
+  const pos = (id: number) => lookup[id]!.pos;
+  const byXpts = (a: number, b: number) => xp(b) - xp(a);
+
+  let xi: number[] | undefined;
+  const engineSquads = rec ? [rec, ...(rec.squad_with_transfers_steps ?? [])] : [];
+  for (const s of engineSquads) {
+    const ids = [...s.starting_xi, ...s.bench].map((p) => p.player_id);
+    if (s.starting_xi.length === 11 && sameSet(ids, all)) {
+      xi = s.starting_xi.map((p) => p.player_id);
+      break;
+    }
+  }
+  if (!xi) {
+    // Squad caps (5 DEF, 5 MID, 3 FWD) equal the eleven's maximums, so the best
+    // keeper, each position's minimum, then the best of the rest is optimal.
+    const gks = all.filter((id) => pos(id) === "GKP").sort(byXpts);
+    const out = all.filter((id) => pos(id) !== "GKP");
+    if (gks.length < 1) return null;
+    const picked: number[] = [gks[0]];
+    for (const [p, n] of Object.entries(ELEVEN_MIN)) picked.push(...out.filter((id) => pos(id) === p).sort(byXpts).slice(0, n));
+    picked.push(...out.filter((id) => !picked.includes(id)).sort(byXpts).slice(0, 11 - picked.length));
+    if (picked.length !== 11) return null;
+    xi = picked;
+  }
+  if (sameSet(xi, r.xi)) return null;
+  const starts = xi.filter((id) => !r.xi.includes(id));
+  const drops = r.xi.filter((id) => !xi!.includes(id));
+  const sum = (ids: number[]) => ids.reduce((t, id) => t + xp(id), 0);
+  const gain = Math.round((sum(starts) - sum(drops)) * 100) / 100;
+  if (gain <= 0) return null;
+  const rest = all.filter((id) => !xi!.includes(id));
+  const bench = [...rest.filter((id) => pos(id) === "GKP"), ...rest.filter((id) => pos(id) !== "GKP").sort(byXpts)];
+  const count = (p: FplPosition) => xi.filter((id) => pos(id) === p).length;
+  const order = [...xi].sort((a, b) => ["GKP", "DEF", "MID", "FWD"].indexOf(pos(a)) - ["GKP", "DEF", "MID", "FWD"].indexOf(pos(b)));
+  return { xi: order, bench, formation: [count("DEF"), count("MID"), count("FWD")], starts, drops, gain };
+}
+
+/**
+ * The plan patch for "Use ZN Pick's lineup" (shown ids mapped back to plan ids).
+ * An armband left on the bench moves to the best starters, captain first.
+ */
+export function znLineupPatch(plan: GwPlan, zn: ZnLineup, moves: FplTransferVerdictMove[], lookup: PlayerLookup): Partial<GwPlan> {
+  const swap = new Map(moves.map((m) => [m.sell.id, m.buy.id]));
+  const shown = (pid: number) => (plan.transfer === "make" ? swap.get(pid) ?? pid : pid);
+  const xi = zn.xi.map((id) => toPlanId(id, plan.transfer === "make" ? moves : []));
+  const bench = zn.bench.map((id) => toPlanId(id, plan.transfer === "make" ? moves : []));
+  const ranked = [...xi].sort((a, b) => (lookup[shown(b)]?.xpts ?? 0) - (lookup[shown(a)]?.xpts ?? 0));
+  const cap = xi.includes(plan.cap) ? plan.cap : ranked[0];
+  const vice = xi.includes(plan.vice) && plan.vice !== cap ? plan.vice : ranked.find((id) => id !== cap)!;
+  return { xi, bench, cap, vice };
+}
