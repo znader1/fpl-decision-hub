@@ -28,3 +28,22 @@ export const parseDeadline = (deadlineIso: string | null | undefined): number | 
   const t = Date.parse(iso);
   return Number.isFinite(t) ? t : null;
 };
+
+/** How long after a deadline to ask for the next gameweek, and how often to
+ *  ask again while the answer still names the passed one (FPL flips the next
+ *  event a little after the deadline). Gives up an hour after it. */
+export const DEADLINE_REFRESH_DELAY_MS = 30_000;
+export const DEADLINE_RETRY_MS = 2 * 60_000;
+const DEADLINE_GIVE_UP_MS = 60 * 60_000;
+
+/** When the next refetch of `/events/next` is due for this deadline, in ms from
+ *  `now`; null when none is (no deadline, or more than an hour past it). */
+export function deadlineRefreshDelay(deadlineIso: string | null | undefined, now: number): number | null {
+  const deadline = parseDeadline(deadlineIso);
+  if (deadline === null) return null;
+  const until = deadline - now;
+  if (until > 0) return until + DEADLINE_REFRESH_DELAY_MS;
+  if (-until > DEADLINE_GIVE_UP_MS) return null;
+  return DEADLINE_RETRY_MS;
+}
+

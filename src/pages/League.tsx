@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trophy, Target, Shield, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,36 +47,57 @@ const playerLookup = (strategy: LeagueStrategyResponse) => {
 const League = () => {
   const [entryId, setEntryId] = useState(getInitialEntryId);
   const [entryInput, setEntryInput] = useState(String(getInitialEntryId() || ""));
-  const [leagues, setLeagues] = useState<LeagueSummary[]>([]);
-  const [leaguesLoading, setLeaguesLoading] = useState(false);
-  const [leaguesError, setLeaguesError] = useState<string | null>(null);
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(null);
   const [mode, setMode] = useState<LeagueStrategyMode>("chase");
-  const [strategy, setStrategy] = useState<LeagueStrategyResponse | null>(null);
-  const [strategyLoading, setStrategyLoading] = useState(false);
-  const [strategyError, setStrategyError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { canUseLeagueDashboard } = useEntitlement();
 
-  useEffect(() => {
-    if (!entryId) return;
-    let cancelled = false;
-    setLeaguesLoading(true);
-    setLeaguesError(null);
-    fetchUserLeagues(entryId)
-      .then((data) => {
-        if (!cancelled) setLeagues(data.leagues);
-      })
-      .catch((err) => {
-        if (!cancelled) setLeaguesError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLeaguesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [entryId]);
+  // Cached per entry, so coming back to the page doesn't refetch or flash.
+  const leaguesQuery = useQuery({
+    queryKey: ["user-leagues", entryId],
+    queryFn: () => fetchUserLeagues(entryId),
+    enabled: entryId > 0,
+    staleTime: 10 * 60_000,
+  });
+  const leagues: LeagueSummary[] = useMemo(() => leaguesQuery.data?.leagues ?? [], [leaguesQuery.data]);
+  const leaguesLoading = leaguesQuery.isLoading;
+  const leaguesError = leaguesQuery.error ? (leaguesQuery.error instanceof Error ? leaguesQuery.error.message : String(leaguesQuery.error)) : null;
+
+  // A strategy run is the user's click, kept in the cache for this team,
+  // league and mode: leaving the page and coming back shows it again, and a
+  // different team or league never shows another one's result.
+  const strategyKey = ["league-strategy", entryId, selectedLeagueId, mode] as const;
+  const cachedStrategy = useQuery<LeagueStrategyResponse>({
+    queryKey: strategyKey,
+    queryFn: () => Promise.reject(new Error("League strategy runs on request")),
+    enabled: false,
+    gcTime: 30 * 60_000,
+  });
+  const strategyMutation = useMutation<LeagueStrategyResponse, unknown, { entryId: number; leagueId: number; mode: LeagueStrategyMode }>({
+    mutationFn: ({ entryId: e, leagueId, mode: m }) =>
+      fetchLeagueStrategy({ entry_id: e, league_id: leagueId, mode: m, horizon_gws: 3 }),
+    onSuccess: (result, vars) => {
+      queryClient.setQueryData(["league-strategy", vars.entryId, vars.leagueId, vars.mode], result);
+    },
+  });
+  const runningThis =
+    strategyMutation.isPending &&
+    strategyMutation.variables?.entryId === entryId &&
+    strategyMutation.variables?.leagueId === selectedLeagueId &&
+    strategyMutation.variables?.mode === mode;
+  const failedThis =
+    strategyMutation.isError &&
+    strategyMutation.variables?.entryId === entryId &&
+    strategyMutation.variables?.leagueId === selectedLeagueId &&
+    strategyMutation.variables?.mode === mode;
+  const strategy = cachedStrategy.data ?? null;
+  const strategyLoading = runningThis;
+  const strategyError = failedThis
+    ? strategyMutation.error instanceof Error
+      ? strategyMutation.error.message
+      : String(strategyMutation.error)
+    : strategy?.error ?? null;
 
   const selectedLeague = useMemo(
     () => leagues.find((l) => l.id === selectedLeagueId),
@@ -95,25 +117,9 @@ const League = () => {
     );
   }
 
-  const runStrategy = async () => {
+  const runStrategy = () => {
     if (!entryId || !selectedLeagueId) return;
-    setStrategyLoading(true);
-    setStrategyError(null);
-    setStrategy(null);
-    try {
-      const result = await fetchLeagueStrategy({
-        entry_id: entryId,
-        league_id: selectedLeagueId,
-        mode,
-        horizon_gws: 3,
-      });
-      setStrategy(result);
-      if (result.error) setStrategyError(result.error);
-    } catch (err) {
-      setStrategyError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setStrategyLoading(false);
-    }
+    strategyMutation.mutate({ entryId, leagueId: selectedLeagueId, mode });
   };
 
   const submitEntry = (e: React.FormEvent) => {
@@ -121,6 +127,8 @@ const League = () => {
     const n = Number(entryInput);
     if (Number.isFinite(n) && n > 0) {
       setEntryId(n);
+      // The old team's league isn't this team's.
+      setSelectedLeagueId(null);
       localStorage.setItem("fpl_entry_id", String(n));
     }
   };
@@ -175,7 +183,6 @@ const League = () => {
                       setEntryInput(String(entryId));
                       setEntryId(0);
                       setSelectedLeagueId(null);
-                      setStrategy(null);
                       localStorage.removeItem("fpl_entry_id");
                     }}
                     className="text-xs text-primary underline hover:text-primary/80"

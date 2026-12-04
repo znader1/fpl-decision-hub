@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { isUnauthorized } from "@/lib/authFetch";
+import { ZN_PICK_GC_MS, ZN_PICK_STALE_MS } from "@/lib/znPickCache";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Landing from "./pages/Landing";
@@ -42,6 +43,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+// ZN Pick's answer outlives a page change: the plan and the Fixture Planner share it.
+queryClient.setQueryDefaults(["zn-pick"], { staleTime: ZN_PICK_STALE_MS, gcTime: ZN_PICK_GC_MS });
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

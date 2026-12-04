@@ -8,6 +8,7 @@ import {
   type GwPlan,
   type PlanPatch,
   type StoredPlan,
+  newerPlan,
 } from "@/lib/gwPlan";
 import type { FplSquad } from "@/lib/fplAssistantApi";
 import { supabasePlanRemote, type PlanRemote } from "@/lib/gwPlanRemote";
@@ -51,12 +52,7 @@ export interface GwPlanStoreArgs {
 }
 
 const SAVE_DEBOUNCE_MS = 500;
-const newer = (a: StoredPlan | null, b: StoredPlan | null): StoredPlan | null => {
-  if (!a) return b;
-  if (!b) return a;
-  // An untouched seed has no updatedAt and loses to anything with one.
-  return (b.updatedAt ?? "") > (a.updatedAt ?? "") ? b : a;
-};
+const newer = newerPlan;
 
 /**
  * One plan per entry + GW. localStorage (`fpl_gw_plan:{entry}:{gw}`) is the
@@ -102,7 +98,20 @@ export function useGwPlanStore({ entryId, gw, squad, userId, remote = supabasePl
     setStoredKey(key);
   }, [key, reconcile]);
 
-  // Read the account's copy once per user + key and merge it in.
+  // Coming back to the tab reads the account again, so an edit made on
+  // another device shows up without a reload (the newer copy still wins).
+  const [remoteTick, setRemoteTick] = useState(0);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setRemoteTick((t) => t + 1);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  // Read the account's copy once per user + key (and on each return to the
+  // tab) and merge it in.
   useEffect(() => {
     if (!remoteKey || !userId) return;
     let cancelled = false;
@@ -133,7 +142,7 @@ export function useGwPlanStore({ entryId, gw, squad, userId, remote = supabasePl
     };
     // entryId/gw are what `remoteKey` encodes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remoteKey, remote, reconcile]);
+  }, [remoteKey, remote, reconcile, remoteTick]);
 
   // Write edits to the account, debounced, only after it has answered for this key.
   useEffect(() => {

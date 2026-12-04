@@ -25,6 +25,7 @@ vi.mock("@/lib/fplAssistantApi", async (orig) => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, signOut: vi.fn() }) }));
 vi.mock("@/hooks/useProfile", () => ({ useProfile: () => ({ profile: null }) }));
+vi.mock("@/lib/gwPlanRemote", () => ({ supabasePlanRemote: { load: vi.fn(async () => null), save: vi.fn(async () => undefined) } }));
 
 const gws = [29, 30, 31, 32, 33, 34];
 const cell = (opp: string) => ({ opponents: [{ opp_id: 1, opp_short: opp, home: true, difficulty: 2, band: "easy", color: "#0f0" }], difficulty: 2, count: 1, blank: false });

@@ -61,6 +61,7 @@ import {
 } from "@/lib/planFlow";
 import { buildCaptainLab, withZnCaptain, type CaptainGoal } from "@/lib/captainLab";
 import { readHandoff, readStoredPreset, takeHandoffRequest } from "@/lib/wildcardDrafts";
+import { znPickKey, znPickKeyFor } from "@/lib/znPickCache";
 import { bankMFromEntryHistory } from "@/lib/entryBank";
 import { useCountdown } from "@/hooks/useCountdown";
 import { formatCountdown } from "@/lib/deadline";
@@ -240,7 +241,9 @@ const Index = () => {
   // gwResolved is declared later in this component (after the queries) — express the
   // same gate directly here rather than depending on a not-yet-declared binding.
   const chipPlanQuery = useQuery<ChipPlanResponse>({
-    queryKey: ["chipPlan", entryId, selectedGW],
+    // The chip plan is the season's, not a GW's (fetchChipPlan takes none):
+    // keyed per entry so browsing gameweeks doesn't refetch it.
+    queryKey: ["chipPlan", entryId],
     queryFn: ({ signal }) => fetchChipPlan(entryId, undefined, signal),
     enabled: selectedGW !== null && entryId > 0,
     staleTime: 5 * 60 * 1000,
@@ -332,7 +335,11 @@ const Index = () => {
   const recommendationView = () => setPitchMode(planOnPitchRef.current ? "squad" : "recommendation");
   const recommendationMutation = useMutation<FplTeamRecommendation, unknown, TeamRecommendationParams>({
     mutationFn: async (params) => fetchTeamRecommendation(params),
-    onSuccess: (data) => {
+    onSuccess: (data, params) => {
+      // A plain pick goes in the shared cache: it outlives a page change, and
+      // the Fixture Planner reads the same answer.
+      const key = znPickKeyFor(params);
+      if (key) queryClient.setQueryData(key, data);
       if (data.chip_strategy?.selected === "wildcard" && typeof data.chip_strategy.play_event_id === "number") {
         setChipPlayEventId(data.chip_strategy.play_event_id);
       }
@@ -477,6 +484,7 @@ const Index = () => {
   // Set by a chip pick that changes the strategy: the wildcard draft has to be
   // fetched even when ZN Pick hasn't run yet this session.
   const runOnStrategyChange = useRef(false);
+  const answerShown = useRef(false);
   // Set by the Transfers step's horizon control, which reruns for the deadline
   // GW itself (pendingHorizonRerun): this effect must not run a second request.
   const skipSettingsRerun = useRef(false);
@@ -487,7 +495,9 @@ const Index = () => {
       skipSettingsRerun.current = false;
       return;
     }
-    if (!recommendationMutation.data && !forced) return;
+    // answerShown: an answer was on screen before this change (ZN Pick's own
+    // run, or the shared cache after a reload / a visit to another page).
+    if (!answerShown.current && !forced) return;
     if (recommendationMutation.isPending) return;
 
     const nextChipPlayEventId =
@@ -548,11 +558,21 @@ const Index = () => {
   // The recommendation informs the plan only when it was run for the deadline GW.
   // ...and fits the plan: a wildcard / free-hit draft has no transfer verdict, so it
   // only counts when the plan plays that chip (recFitsPlan).
+  // ZN Pick's last plain answer for the deadline GW, from the shared cache
+  // (znPickCache): read, never fetched here, so a reload or a visit to the
+  // Fixture Planner doesn't send the steps back to "Run ZN Pick".
+  const cachedPickQuery = useQuery<FplTeamRecommendation>({
+    queryKey: znPickKey(entryId, deadlineGw, horizonGws, prioritizeInjured),
+    queryFn: () => Promise.reject(new Error("ZN Pick runs through the mutation")),
+    enabled: false,
+  });
+  const cachedPick = chipStrategy === "none" ? cachedPickQuery.data : undefined;
+  const latestAnswer = recommendationMutation.data ?? (recommendationMutation.isPending ? undefined : cachedPick);
   const planRec =
-    recommendationMutation.data &&
-    recommendationMutation.data.event_id === deadlineGw &&
-    recFitsPlan(recommendationMutation.data, plan?.chip ?? null)
-      ? recommendationMutation.data
+    latestAnswer &&
+    latestAnswer.event_id === deadlineGw &&
+    recFitsPlan(latestAnswer, plan?.chip ?? null)
+      ? latestAnswer
       : undefined;
   // The strategy the plan steps run ZN Pick with.
   const stepStrategy = flowStrategy(chipStrategy, plan?.chip ?? null);
@@ -801,8 +821,13 @@ const Index = () => {
   }, [step, plan, resolvedPlan, znXi, benchSuggestion, planMoves, playerLookup, setPlan]);
 
 
+  // The cached answer is the deadline GW's: it shows only while that GW is on screen.
+  const shownAnswer = recommendationMutation.data ?? (selectedGW === deadlineGw && !recommendationMutation.isPending ? cachedPick : undefined);
+  useEffect(() => {
+    answerShown.current = Boolean(shownAnswer);
+  });
   const activeRecommendation = useMemo(() => {
-    const rec = recommendationMutation.data;
+    const rec = shownAnswer;
     if (!rec) return undefined;
 
     const steps = Array.isArray(rec.squad_with_transfers_steps) ? rec.squad_with_transfers_steps : [];
@@ -820,7 +845,7 @@ const Index = () => {
       transfer_impact: selectedStep.transfer_impact ?? rec.transfer_impact,
       squad_with_transfers: selectedStep,
     };
-  }, [appliedTransferCount, recommendationMutation.data]);
+  }, [appliedTransferCount, shownAnswer]);
 
   // On the deadline GW the squad view is the plan: the user's XI, bench order
   // and armbands with the transfer decision applied. Other GWs render their
@@ -1428,7 +1453,7 @@ const Index = () => {
           onPitchModeChange={setPitchMode}
           squadLabel={planTeam ? "Your plan" : "Squad"}
           incoming={activeTeam === planTeam && resolvedPlan ? resolvedPlan.incoming : undefined}
-          hasRecommendation={Boolean(recommendationMutation.data)}
+          hasRecommendation={Boolean(shownAnswer)}
           isLiveGw={isLiveGw}
           updatedAt={squadUpdatedAt}
           showActualPoints={showActualPoints}
