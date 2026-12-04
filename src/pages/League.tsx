@@ -13,6 +13,8 @@ import {
 } from "@/lib/fplAssistantApi";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { getInitialEntryId } from "@/lib/entryId";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HeadToHeadPanel } from "@/components/league/HeadToHeadPanel";
 
 
 const MODES: Array<{ id: LeagueStrategyMode; label: string; icon: typeof Target; blurb: string }> = [
@@ -222,175 +224,189 @@ const League = () => {
             </Card>
 
             {selectedLeague && (
-              <Card className="p-6 mb-6">
-                <h2 className="font-semibold mb-3">Strategy mode</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
-                  {MODES.map((m) => {
-                    const Icon = m.icon;
-                    const active = mode === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setMode(m.id)}
-                        className={`text-left rounded-md border px-3 py-3 transition-colors ${
-                          active ? "border-primary bg-primary/10" : "border-border hover:bg-muted/50"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <Icon className="h-4 w-4" />
-                          <span className="font-medium text-sm">{m.label}</span>
+              <Tabs defaultValue="h2h" className="mb-6">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="h2h">Head to head</TabsTrigger>
+                  <TabsTrigger value="strategy">Strategy</TabsTrigger>
+                </TabsList>
+                <TabsContent value="h2h">
+                  <Card className="p-6">
+                    <h2 className="font-semibold mb-3">You vs one rival</h2>
+                    <HeadToHeadPanel key={`${entryId}:${selectedLeague.id}`} entryId={entryId} leagueId={selectedLeague.id} />
+                  </Card>
+                </TabsContent>
+                <TabsContent value="strategy">
+                  <Card className="p-6 mb-6">
+                    <h2 className="font-semibold mb-3">Strategy mode</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                      {MODES.map((m) => {
+                        const Icon = m.icon;
+                        const active = mode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setMode(m.id)}
+                            className={`text-left rounded-md border px-3 py-3 transition-colors ${
+                              active ? "border-primary bg-primary/10" : "border-border hover:bg-muted/50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 mb-1">
+                              <Icon className="h-4 w-4" />
+                              <span className="font-medium text-sm">{m.label}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{m.blurb}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <Button onClick={runStrategy} disabled={strategyLoading} className="w-full sm:w-auto">
+                      {strategyLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Analyzing…
+                        </>
+                      ) : (
+                        `Run ${mode} strategy`
+                      )}
+                    </Button>
+                  </Card>
+
+                {strategyError && !strategyLoading && (
+                  <Card className="p-4 mb-6 border-destructive">
+                    <p className="text-sm text-destructive">{strategyError}</p>
+                  </Card>
+                )}
+
+                {strategy && !strategyLoading && (
+                  <Card className="p-6 space-y-5">
+                    <div>
+                      <div className="flex items-baseline justify-between mb-1">
+                        <h2 className="font-semibold">{strategy.league.name}</h2>
+                        <span className="text-xs text-muted-foreground capitalize">{strategy.mode} mode</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        You: rank {strategy.user.rank} ({strategy.user.total} pts)
+                      </p>
+                    </div>
+
+                    {strategy.captain_differential && (
+                      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
+                        <div className="mb-1.5 flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-amber-500" />
+                          <span className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                            Captain differential
+                          </span>
                         </div>
-                        <p className="text-xs text-muted-foreground">{m.blurb}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-                <Button onClick={runStrategy} disabled={strategyLoading} className="w-full sm:w-auto">
-                  {strategyLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Analyzing…
-                    </>
-                  ) : (
-                    `Run ${mode} strategy`
-                  )}
-                </Button>
-              </Card>
-            )}
-
-            {strategyError && !strategyLoading && (
-              <Card className="p-4 mb-6 border-destructive">
-                <p className="text-sm text-destructive">{strategyError}</p>
-              </Card>
-            )}
-
-            {strategy && !strategyLoading && (
-              <Card className="p-6 space-y-5">
-                <div>
-                  <div className="flex items-baseline justify-between mb-1">
-                    <h2 className="font-semibold">{strategy.league.name}</h2>
-                    <span className="text-xs text-muted-foreground capitalize">{strategy.mode} mode</span>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    You: rank {strategy.user.rank} ({strategy.user.total} pts)
-                  </p>
-                </div>
-
-                {strategy.captain_differential && (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-amber-500" />
-                      <span className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                        Captain differential
-                      </span>
-                    </div>
-                    <p className="text-sm leading-snug">{strategy.captain_differential.reason}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">Consensus</span>
-                      <Badge variant="outline">
-                        {strategy.captain_differential.consensus_captain.web_name} ·{" "}
-                        {ownPct(strategy.captain_differential.consensus_captain.league_ownership)} own
-                      </Badge>
-                      <span className="text-muted-foreground">→ Differential</span>
-                      <Badge className="border-amber-500/40 bg-amber-500/20 text-amber-700 hover:bg-amber-500/30 dark:text-amber-300">
-                        {strategy.captain_differential.alternative.web_name} ·{" "}
-                        {ownPct(strategy.captain_differential.alternative.league_ownership)} own
-                      </Badge>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  {strategy.rivals_above.length > 0 && (
-                    <div>
-                      <h3 className="text-xs uppercase text-muted-foreground mb-1">Above you</h3>
-                      <ul className="space-y-1">
-                        {strategy.rivals_above.map((r) => (
-                          <li key={r.entry_id} className="flex justify-between">
-                            <span>{r.player_name}</span>
-                            <span className="text-muted-foreground">
-                              #{r.rank} · {r.total} pts
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {strategy.rivals_below.length > 0 && (
-                    <div>
-                      <h3 className="text-xs uppercase text-muted-foreground mb-1">Below you</h3>
-                      <ul className="space-y-1">
-                        {strategy.rivals_below.map((r) => (
-                          <li key={r.entry_id} className="flex justify-between">
-                            <span>{r.player_name}</span>
-                            <span className="text-muted-foreground">
-                              #{r.rank} · {r.total} pts
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-
-                {strategy.narrative && !strategy.narrative.error && (
-                  <div className="space-y-4 border-t border-border pt-4">
-                    {strategy.narrative.headline && (
-                      <p className="font-semibold text-sm leading-snug">{strategy.narrative.headline}</p>
+                        <p className="text-sm leading-snug">{strategy.captain_differential.reason}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-muted-foreground">Consensus</span>
+                          <Badge variant="outline">
+                            {strategy.captain_differential.consensus_captain.web_name} ·{" "}
+                            {ownPct(strategy.captain_differential.consensus_captain.league_ownership)} own
+                          </Badge>
+                          <span className="text-muted-foreground">→ Differential</span>
+                          <Badge className="border-amber-500/40 bg-amber-500/20 text-amber-700 hover:bg-amber-500/30 dark:text-amber-300">
+                            {strategy.captain_differential.alternative.web_name} ·{" "}
+                            {ownPct(strategy.captain_differential.alternative.league_ownership)} own
+                          </Badge>
+                        </div>
+                      </div>
                     )}
 
-                    {strategy.narrative.recommended_targets && strategy.narrative.recommended_targets.length > 0 && (
-                      <ul className="space-y-2">
-                        {strategy.narrative.recommended_targets.map((t, i) => {
-                          const meta = lookup?.get(t.player_id);
-                          return (
-                            <li key={i} className="flex gap-3 items-start">
-                              <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
-                                {i + 1}
-                              </div>
-                              <div>
-                                <span className="font-medium text-sm">
-                                  {(t as { name?: string }).name ?? meta?.name ?? `#${t.player_id}`}
-                                  {meta?.team && <span className="text-xs text-muted-foreground ml-1.5">{meta.team}</span>}
-                                  {meta?.xpts != null && <span className="text-xs text-primary ml-1.5">{meta.xpts.toFixed(1)} xPts</span>}
-                                  {meta?.diffEv != null && (
-                                    <span className="text-xs text-amber-600 dark:text-amber-400 ml-1.5">
-                                      {meta.diffEv >= 0 ? "+" : ""}
-                                      {meta.diffEv.toFixed(1)} diff-EV
-                                    </span>
-                                  )}
-                                  {meta?.ownership != null && (
-                                    <span className="text-xs text-muted-foreground ml-1.5">{ownPct(meta.ownership)} own</span>
-                                  )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      {strategy.rivals_above.length > 0 && (
+                        <div>
+                          <h3 className="text-xs uppercase text-muted-foreground mb-1">Above you</h3>
+                          <ul className="space-y-1">
+                            {strategy.rivals_above.map((r) => (
+                              <li key={r.entry_id} className="flex justify-between">
+                                <span>{r.player_name}</span>
+                                <span className="text-muted-foreground">
+                                  #{r.rank} · {r.total} pts
                                 </span>
-                                <p className="text-xs text-muted-foreground mt-0.5">{t.rationale}</p>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {strategy.rivals_below.length > 0 && (
+                        <div>
+                          <h3 className="text-xs uppercase text-muted-foreground mb-1">Below you</h3>
+                          <ul className="space-y-1">
+                            {strategy.rivals_below.map((r) => (
+                              <li key={r.entry_id} className="flex justify-between">
+                                <span>{r.player_name}</span>
+                                <span className="text-muted-foreground">
+                                  #{r.rank} · {r.total} pts
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    {strategy.narrative && !strategy.narrative.error && (
+                      <div className="space-y-4 border-t border-border pt-4">
+                        {strategy.narrative.headline && (
+                          <p className="font-semibold text-sm leading-snug">{strategy.narrative.headline}</p>
+                        )}
+
+                        {strategy.narrative.recommended_targets && strategy.narrative.recommended_targets.length > 0 && (
+                          <ul className="space-y-2">
+                            {strategy.narrative.recommended_targets.map((t, i) => {
+                              const meta = lookup?.get(t.player_id);
+                              return (
+                                <li key={i} className="flex gap-3 items-start">
+                                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                                    {i + 1}
+                                  </div>
+                                  <div>
+                                    <span className="font-medium text-sm">
+                                      {(t as { name?: string }).name ?? meta?.name ?? `#${t.player_id}`}
+                                      {meta?.team && <span className="text-xs text-muted-foreground ml-1.5">{meta.team}</span>}
+                                      {meta?.xpts != null && <span className="text-xs text-primary ml-1.5">{meta.xpts.toFixed(1)} xPts</span>}
+                                      {meta?.diffEv != null && (
+                                        <span className="text-xs text-amber-600 dark:text-amber-400 ml-1.5">
+                                          {meta.diffEv >= 0 ? "+" : ""}
+                                          {meta.diffEv.toFixed(1)} diff-EV
+                                        </span>
+                                      )}
+                                      {meta?.ownership != null && (
+                                        <span className="text-xs text-muted-foreground ml-1.5">{ownPct(meta.ownership)} own</span>
+                                      )}
+                                    </span>
+                                    <p className="text-xs text-muted-foreground mt-0.5">{t.rationale}</p>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+
+                        {strategy.narrative.watchouts && (
+                          <p className="text-xs text-muted-foreground border-l-2 border-yellow-500/40 pl-2">
+                            ⚠ {strategy.narrative.watchouts}
+                          </p>
+                        )}
+
+                        {strategy.narrative.model && (
+                          <p className="text-[10px] text-muted-foreground/40">
+                            {strategy.narrative.model}
+                          </p>
+                        )}
+                      </div>
                     )}
 
-                    {strategy.narrative.watchouts && (
-                      <p className="text-xs text-muted-foreground border-l-2 border-yellow-500/40 pl-2">
-                        ⚠ {strategy.narrative.watchouts}
+                    {strategy.narrative?.error && (
+                      <p className="text-sm text-destructive border-t border-border pt-4">
+                        Narrative unavailable: {strategy.narrative.error}
                       </p>
                     )}
-
-                    {strategy.narrative.model && (
-                      <p className="text-[10px] text-muted-foreground/40">
-                        {strategy.narrative.model}
-                      </p>
-                    )}
-                  </div>
+                  </Card>
                 )}
-
-                {strategy.narrative?.error && (
-                  <p className="text-sm text-destructive border-t border-border pt-4">
-                    Narrative unavailable: {strategy.narrative.error}
-                  </p>
-                )}
-              </Card>
+                </TabsContent>
+              </Tabs>
             )}
           </>
         )}

@@ -1692,6 +1692,77 @@ export const fetchLeagueStrategy = async (
   return (await response.json()) as LeagueStrategyResponse;
 };
 
+/* ── Head to head (one league rival, no LLM) ─────────────────────────────── */
+
+export type HeadToHeadPlayer = {
+  id: number;
+  name: string;
+  pos: string;
+  team: string;
+  /** Next-GW xPts (the model, else FPL's ep_next); null when neither exists. */
+  xpts: number | null;
+  /** Pick multiplier: 0 bench, 1 XI, 2 captain, 3 triple captain; null = not owned. */
+  my_mult: number | null;
+  their_mult: number | null;
+  /** Points this GW (live while matches run); null when unknown. */
+  points: number | null;
+};
+
+export type HeadToHeadSide = {
+  entry_id: number;
+  entry_name: string | null;
+  player_name: string | null;
+  rank: number | null;
+  total: number | null;
+  event_points: number | null;
+  event_transfers_cost: number | null;
+  /** Canonical chip played this GW, or null. */
+  active_chip: ChipName | null;
+  has_picks: boolean;
+};
+
+export type HeadToHeadResponse = {
+  league: { id: number; name: string };
+  event_id: number;
+  xpts_event_id: number | null;
+  xpts_source: "model" | "fpl_ep_next" | null;
+  standings: Array<{ entry_id: number; player_name: string; entry_name: string; rank: number; total: number; event_total?: number }>;
+  me: HeadToHeadSide;
+  opponent: HeadToHeadSide;
+  /** Opponent total minus yours: positive = they are ahead. */
+  gap: number | null;
+  comparison: {
+    same: HeadToHeadPlayer[];
+    only_me: HeadToHeadPlayer[];
+    only_them: HeadToHeadPlayer[];
+    my_captain: HeadToHeadPlayer | null;
+    their_captain: HeadToHeadPlayer | null;
+    same_captain: boolean;
+    /** Σ (your multiplier − theirs) × xPts: positive = your team projects higher. */
+    x_diff: number | null;
+    /** Σ (your multiplier − theirs) × points this GW, before auto-subs and hits. */
+    pts_diff: number | null;
+  } | null;
+};
+
+export const fetchHeadToHead = async (
+  params: { entry_id: number; league_id: number; opponent_id?: number | null; event_id?: number },
+  signal?: AbortSignal
+): Promise<HeadToHeadResponse> => {
+  const apiBase = getEnvString("VITE_FPL_API_BASE_URL") ?? "";
+  const q = new URLSearchParams({ entry_id: String(params.entry_id), league_id: String(params.league_id) });
+  if (params.opponent_id) q.set("opponent_id", String(params.opponent_id));
+  if (params.event_id) q.set("event_id", String(params.event_id));
+  const path = `/league/h2h?${q.toString()}`;
+  const url = apiBase ? new URL(path, apiBase).toString() : path;
+  const response = await authFetch(url, { signal });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`Failed to load head to head (${response.status}): ${body.slice(0, 200)}`);
+  }
+  return (await response.json()) as HeadToHeadResponse;
+};
+
 /* ── Fixture difficulty ticker (xG model) ────────────────────────────────── */
 
 export type FixtureDifficultyBand = "very_easy" | "easy" | "medium" | "hard" | "very_hard";
