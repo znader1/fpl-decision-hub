@@ -775,3 +775,43 @@ describe("Planner moves (Use in my plan)", () => {
     expect(parseStoredPlan(raw)?.plan.custom).toEqual(custom);
   });
 });
+
+import { lineupKey, znCaptainDefault, znLineupDefault } from "./gwPlan";
+
+describe("ZN Pick chosen by default (Captain and Bench steps)", () => {
+  const seed = seedPlan(SQUAD); // cap 5, vice 6
+
+  it("captain: ZN Pick's pick goes in on an untouched step, and follows a goal change", () => {
+    const first = { ...seed, ...znCaptainDefault(seed, 9, [])! };
+    expect(first.cap).toBe(9);
+    expect(first.zn?.cap).toBe(9);
+    const again = { ...first, ...znCaptainDefault(first, 6, [])! };
+    expect(again.cap).toBe(6);
+    expect(znCaptainDefault(again, 6, [])).toBeNull();
+  });
+  it("captain: never overrides the user's own pick", () => {
+    const first = { ...seed, ...znCaptainDefault(seed, 9, [])! };
+    const mine = { ...first, cap: 10 };
+    expect(znCaptainDefault(mine, 6, [])).toBeNull();
+    expect(znCaptainDefault({ ...seed, reviewed: { captain: true } }, 9, [])).toBeNull();
+    expect(znCaptainDefault({ ...seed, locked: true }, 9, [])).toBeNull();
+    expect(znCaptainDefault(seed, 13, [])).toBeNull(); // benched: not a captain
+  });
+  it("lineup: ZN Pick's eleven and bench go in on an untouched step, then stay put", () => {
+    const target = { xi: seed.xi.map((id) => (id === 4 ? 13 : id)), bench: [12, 4, 14, 15] };
+    const applied = { ...seed, ...znLineupDefault(seed, target)! };
+    expect(applied.xi).toContain(13);
+    expect(applied.zn?.lineup).toBe(lineupKey(applied));
+    expect(znLineupDefault(applied, null)).toBeNull();
+  });
+  it("lineup: a hand edit or a reviewed step is left alone", () => {
+    const target = { bench: [12, 13, 14, 15] };
+    const applied = { ...seed, ...znLineupDefault(seed, target)! };
+    const edited = { ...applied, bench: [12, 15, 14, 13] };
+    expect(znLineupDefault(edited, target)).toBeNull();
+    expect(znLineupDefault({ ...seed, reviewed: { bench: true } }, target)).toBeNull();
+  });
+  it("lineup: records ZN Pick's lineup when the plan already has it", () => {
+    expect(znLineupDefault(seed, null)).toEqual({ zn: { lineup: lineupKey(seed) } });
+  });
+});
