@@ -2,7 +2,6 @@ import { RefreshCw, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   CHIP_LABELS,
-  type ChipName,
   type ChipNudge,
   type FplChipStrategy,
 } from "@/lib/fplAssistantApi";
@@ -11,7 +10,8 @@ import { gwRange } from "@/lib/format";
 type Props = {
   nudge: ChipNudge | null | undefined;
   activeChipStrategy: FplChipStrategy;
-  onApplyChip: (chip: ChipName) => void;
+  /** Opens the Chip step: the card suggests, the step decides (2026-12). */
+  onOpenChipStep: () => void;
 };
 
 /** The wildcard's verdict in plain words — the only time the main page mentions
@@ -24,7 +24,7 @@ const wildcardVerdict = (nudge: ChipNudge) => {
   return `Play your wildcard this week · about +${Math.round(nudge.ev_gain)} pts over ${range} vs your planned transfers`;
 };
 
-export const ChipNudgeCard = ({ nudge, activeChipStrategy, onApplyChip }: Props) => {
+export const ChipNudgeCard = ({ nudge, activeChipStrategy, onOpenChipStep }: Props) => {
   if (!nudge || nudge.chip === activeChipStrategy) return null;
 
   if (nudge.chip === "wildcard") {
@@ -67,10 +67,11 @@ export const ChipNudgeCard = ({ nudge, activeChipStrategy, onApplyChip }: Props)
         </span>
       )}
       <button
-        onClick={() => onApplyChip(nudge.chip)}
+        type="button"
+        onClick={onOpenChipStep}
         className="ml-auto shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
       >
-        Apply chip
+        Decide in the Chip step →
       </button>
     </div>
   );

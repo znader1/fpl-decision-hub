@@ -81,11 +81,13 @@ describe("Navbar plan status pill (v2 flow)", () => {
     expect(screen.queryByTestId("plan-status")).toBeNull();
   });
 
-  it("lights Squad on every plan step except the captain's, which lights Captain", () => {
+  it("has no Captain tab and lights Squad on every plan step, the captain's included", () => {
     renderAt("/app/plan/bench");
     expect(screen.getByTestId("app-tabs").querySelector('[aria-current="page"]')?.textContent).toBe("Squad");
     cleanup();
     renderAt("/app/plan/captain");
-    expect(screen.getByTestId("app-tabs").querySelector('[aria-current="page"]')?.textContent).toBe("Captain");
+    const tabs = screen.getByTestId("app-tabs");
+    expect(tabs.querySelector('[aria-current="page"]')?.textContent).toBe("Squad");
+    expect(tabs.textContent).not.toContain("Captain");
   });
 });
