@@ -53,7 +53,7 @@ export function WeekChecklist({ decisions, onSelect, activeStep, onReset, dirty 
 
   return (
     <section aria-label="This week's decisions">
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">This week</p>
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">This week</p>
       <p className="mb-3.5 text-lg font-extrabold tracking-tight text-foreground">
         {done} of {decisions.length} decisions made
       </p>

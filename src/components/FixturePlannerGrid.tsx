@@ -36,7 +36,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
     <table data-testid="planner-grid" className="w-full border-separate [border-spacing:4px_0] text-sm" style={{ minWidth: (onSwap ? 220 : 170) + gws.length * 72 + 64 }}>
       <thead>
         <tr>
-          <th scope="col" className={`${onSwap ? "w-[220px]" : "w-[170px]"} pb-1.5 text-left align-bottom text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground`}>
+          <th scope="col" className={`${onSwap ? "w-[220px]" : "w-[170px]"} pb-1.5 text-left align-bottom text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground`}>
             Player
           </th>
           {gws.map((gw, i) => {
@@ -50,7 +50,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                 <div className="flex h-[18px] items-center justify-center">
                   {tag && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-[.04em] text-white ${
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tracking-[.04em] text-white ${
                         tag === "DGW" ? "bg-accent" : "bg-fdr-4"
                       }`}
                     >
@@ -62,7 +62,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
               </th>
             );
           })}
-          <th scope="col" className="w-16 pb-1.5 pr-1 text-right align-bottom text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">
+          <th scope="col" className="w-16 pb-1.5 pr-1 text-right align-bottom text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">
             xPts
           </th>
         </tr>
@@ -72,7 +72,8 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
           // Average over the cells that actually have xPts: a 3-GW answer shown
           // as placeholder under a 6-GW horizon must not read as half the pace.
           const withXpts = r.cells.filter((c) => c.inHorizon && typeof c.xpts === "number").length || 1;
-          const tone = TOTAL_TONE[totalTone(r.total === null ? null : r.total / withXpts)];
+          const toneKey = totalTone(r.total === null ? null : r.total / withXpts);
+          const tone = TOTAL_TONE[toneKey];
           return (
             <tr
               key={r.playerId}
@@ -85,12 +86,12 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                   <div className="min-w-0 flex-1">
                     <div className={`truncate text-[13px] font-semibold ${r.isBench ? "text-muted-foreground" : "text-foreground"}`}>
                       {r.swappedFor && (
-                        <span className="mr-1 rounded border border-primary/60 px-1 text-[9px] font-bold tracking-[.04em] text-primary">IN</span>
+                        <span className="mr-1 rounded border border-primary/60 px-1 text-[11px] font-bold tracking-[.04em] text-primary">IN</span>
                       )}
                       {r.name}
                       {r.isCaptain ? " (C)" : ""}
                     </div>
-                    <div className="truncate text-[10px] text-muted-foreground">
+                    <div className="truncate text-[11px] text-muted-foreground">
                       {r.isBench ? `Bench · ${r.pos}` : r.pos}
                       {r.swappedFor ? ` · for ${r.swappedFor.name}` : ""}
                     </div>
@@ -102,7 +103,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                           type="button"
                           onClick={() => onSwap(r)}
                           aria-label={`Swap ${r.name}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                          className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                         >
                           <ArrowLeftRight className="h-3 w-3" aria-hidden /> Swap
                         </button>
@@ -112,7 +113,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                           type="button"
                           onClick={() => onUndoSwap(r)}
                           aria-label={`Undo: bring back ${r.swappedFor.name}`}
-                          className="inline-flex items-center gap-1 px-1.5 text-[10px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                          className="inline-flex items-center gap-1 px-1.5 text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                         >
                           <Undo2 className="h-3 w-3" aria-hidden /> Undo
                         </button>
@@ -134,7 +135,7 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                       {c.unknown ? (
                         <span className="text-[11px] text-muted-foreground" title="No fixture data for this team yet">—</span>
                       ) : c.blank ? (
-                        <span className="text-[10px] font-bold tracking-[.06em] text-fdr-4">BLANK</span>
+                        <span className="text-[11px] font-bold tracking-[.06em] text-fdr-4">BLANK</span>
                       ) : (
                         <>
                           <span className="flex flex-wrap items-center justify-center gap-0.5">
@@ -158,6 +159,12 @@ export function FixturePlannerGrid({ rows, gws, horizon, tags, onSwap, onUndoSwa
                 }`}
               >
                 {r.total === null ? "—" : r.total.toFixed(1)}
+                {/* Words, not colour alone: strong and weak totals say so. */}
+                {r.total !== null && toneKey !== "neutral" && (
+                  <span data-testid="total-tag" className="block text-[11px] font-semibold tracking-normal">
+                    {toneKey === "hot" ? "▲ Top" : "▼ Weak"}
+                  </span>
+                )}
               </td>
             </tr>
           );

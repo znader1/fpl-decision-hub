@@ -22,7 +22,7 @@ function FixtureTicker({ fixtures }: { fixtures: { opp: string; home: boolean; d
   return (
     <div className="flex gap-0.5 flex-wrap">
       {fixtures.map((f, i) => (
-        <span key={i} className={`px-1 rounded text-[10px] leading-4 ${diffColor(f.diff)}`}
+        <span key={i} className={`px-1 rounded text-[11px] leading-4 ${diffColor(f.diff)}`}
           title={`${f.home ? "Home" : "Away"} vs ${f.opp} (difficulty ${f.diff})`}>
           {f.home ? f.opp : f.opp.toLowerCase()}
         </span>
@@ -108,11 +108,11 @@ export function PlayerListPanel({ players, squadIds, canAdd, onAdd, onRemove }: 
                   <td className="p-1">{p.web_name}{" "}
                     <span className="text-muted-foreground">{p.team_short} {p.pos}</span>
                     {p.pk_availability === 0 && (
-                      <span className="ml-1 px-1 rounded bg-red-700/80 text-white text-[10px]"
+                      <span className="ml-1 px-1 rounded bg-red-700/80 text-white text-[11px]"
                         title={p.pk_note ?? "unavailable"}>OUT</span>
                     )}
                     {p.pk_availability !== null && p.pk_availability > 0 && p.pk_availability < 1 && (
-                      <span className="ml-1 px-1 rounded bg-orange-600/80 text-white text-[10px]"
+                      <span className="ml-1 px-1 rounded bg-orange-600/80 text-white text-[11px]"
                         title={p.pk_note ?? "doubt/rotation"}>?</span>
                     )}</td>
                   <td className="text-right">£{p.price_m.toFixed(1)}</td>

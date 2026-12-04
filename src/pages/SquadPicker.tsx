@@ -512,7 +512,7 @@ export default function SquadPicker() {
                     <div className="text-xs text-muted-foreground">GW{g.gw}</div>
                     <div className="font-semibold">{g.total.toFixed(1)}</div>
                     {g.formation && (
-                      <div className="text-[10px] text-muted-foreground">{g.formation.join("-")}</div>
+                      <div className="text-[11px] text-muted-foreground">{g.formation.join("-")}</div>
                     )}
                   </div>
                 ))}

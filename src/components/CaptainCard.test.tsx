@@ -24,7 +24,7 @@ describe("CaptainCard", () => {
     expect(screen.getByText("38%")).toBeTruthy();
     expect(screen.getByText("+41k").className).toContain("accent");
     expect(screen.getByText("ZN Pick")).toBeTruthy();
-    expect(screen.getByText("H-BHA(D1)")).toBeTruthy();
+    expect(screen.getByLabelText("BHA (H) Easy")).toBeTruthy();
   });
 
   it("has separate Make captain / Make vice buttons and shows the role badge", () => {

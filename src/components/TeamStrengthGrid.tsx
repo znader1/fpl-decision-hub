@@ -197,7 +197,7 @@ export const TeamStrengthGrid = ({ onChange }: TeamStrengthGridProps) => {
               <span className="text-sm font-medium flex items-center gap-1">
                 {r.team_short}
                 {teamNews[r.team_short]?.length ? (
-                  <span className="px-1 rounded bg-red-700/80 text-white text-[10px]"
+                  <span className="px-1 rounded bg-red-700/80 text-white text-[11px]"
                     title={flagTitle(teamNews[r.team_short])}>
                     {teamNews[r.team_short].length}
                   </span>

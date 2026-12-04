@@ -15,7 +15,7 @@ function GwRow({ g }: { g: TransferPlanGw }) {
     <div className="border-t py-2">
       <div className="flex items-center gap-2 text-xs">
         <span className="font-semibold w-12">GW{g.gw}</span>
-        <span className={`px-1.5 rounded text-[10px] ${roll
+        <span className={`px-1.5 rounded text-[11px] ${roll
           ? "bg-zinc-500/60 text-white" : g.hits > 0 ? "bg-orange-600/80 text-white" : "bg-emerald-600/80 text-white"}`}>
           {roll ? "roll" : g.hits > 0 ? `transfer +${g.hits} hit` : "transfer"}
         </span>

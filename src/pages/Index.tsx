@@ -749,17 +749,6 @@ const Index = () => {
   }, [plan, resolvedPlan, playerLookup]);
 
 
-  // DecisionCard's Apply/Undo write the plan's transfer decision; the per-move
-  // index no longer matters — the plan applies the verdict's moves as one.
-  const applyTransferAtIndex = () => {
-    if (makeMoves(planRec).length === 0) return;
-    setPlan((p) => transferPickPatch(p, "make", null, planRec, playerLookup));
-  };
-
-  const resetAppliedTransfers = () => {
-    setPlan((p) => transferPickPatch(p, null, null, planRec, playerLookup));
-  };
-
   const activeRecommendation = useMemo(() => {
     const rec = recommendationMutation.data;
     if (!rec) return undefined;
@@ -1465,8 +1454,8 @@ const Index = () => {
         horizonGws={horizonGws}
         appliedTransferCount={appliedTransferCount}
         isApplyingTransfer={recommendationMutation.isPending}
-        onResetAppliedTransfers={resetAppliedTransfers}
-        onApplyTransferAtIndex={applyTransferAtIndex}
+        // No Apply/Undo here: the Transfers step is the one place to decide.
+        onOpenStep={goStep}
         entryId={entryId}
         currentGw={selectedGW ?? undefined}
         chipPlan={chipPlanQuery.data ?? null}

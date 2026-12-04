@@ -35,7 +35,7 @@ export function CaptainStep({ lab, goal, onGoal, onMakeCaptain, onMakeVice, noti
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Your goal this week</span>
+        <span className="text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Your goal this week</span>
         <ToggleGroup
           type="single"
           value={goal}
