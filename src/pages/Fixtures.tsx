@@ -107,7 +107,7 @@ function AllTeamsTicker({ data }: { data: FixtureDifficultyResponse }) {
       <div className="border-t border-border p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {BAND_LEGEND.map((b) => (
-            <span key={b.label} className="flex items-center gap-1 text-[10px] text-white/60">
+            <span key={b.label} className="flex items-center gap-1 text-[11px] text-white/60">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: b.color }} />
               {b.label}
             </span>

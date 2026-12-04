@@ -301,15 +301,15 @@ describe("DecisionCard move cards (2026-10 Command Center)", () => {
     render(<DecisionCard plan={plan(detail({ moves: [mv(1, 2, 0.9, 2.8), mv(3, 4, 1.0, 5.2)], ft_before: 1, hit_cost: 4, horizon_gain: 8.0 }))} />);
     const cards = screen.getAllByTestId("move-card");
     expect(cards[0].textContent).toContain("Free transfer");
-    expect(cards[0].querySelector('[data-testid="move-net"]')?.textContent).toBe("+2.8");
+    expect(cards[0].querySelector('[data-testid="move-net"]')?.textContent).toBe("▲+2.8");
     expect(cards[1].textContent).toContain("−4 hit");
-    expect(cards[1].querySelector('[data-testid="move-net"]')?.textContent).toBe("+1.2");
+    expect(cards[1].querySelector('[data-testid="move-net"]')?.textContent).toBe("▲+1.2");
   });
 
   it("colours a negative net rose", () => {
     render(<DecisionCard plan={plan(detail({ moves: [mv(1, 2, 0.5, 2.0), mv(3, 4, 0.2, 1.0)], ft_before: 1, hit_cost: 4 }))} />);
     const nets = screen.getAllByTestId("move-net");
-    expect(nets[1].textContent).toBe("−3.0");
+    expect(nets[1].textContent).toBe("▼−3.0");
     expect(nets[1].className).toContain("fdr-4");
     expect(nets[0].className).toContain("accent");
   });
@@ -359,7 +359,7 @@ describe("DecisionCard roll alternative card", () => {
     const card = screen.getByTestId("move-card");
     expect(card.textContent).toContain("B3");
     expect(card.textContent).toContain("Free transfer");
-    expect(within(card).getByTestId("move-net").textContent).toBe("+6.0");
+    expect(within(card).getByTestId("move-net").textContent).toBe("▲+6.0");
     expect(within(card).queryByRole("button")).toBeNull();
   });
 
@@ -372,9 +372,9 @@ describe("DecisionCard roll alternative card", () => {
     render(<DecisionCard plan={plan(d)} />);
     const cards = screen.getAllByTestId("move-card");
     expect(cards[0].textContent).toContain("Free transfer");
-    expect(within(cards[0]).getByTestId("move-net").textContent).toBe("+6.0");
+    expect(within(cards[0]).getByTestId("move-net").textContent).toBe("▲+6.0");
     expect(cards[1].textContent).toContain("−4 hit");
-    expect(within(cards[1]).getByTestId("move-net").textContent).toBe("+1.0");
+    expect(within(cards[1]).getByTestId("move-net").textContent).toBe("▲+1.0");
   });
 
   it("bills an 8-point hit as −8, not a hard-coded −4", () => {

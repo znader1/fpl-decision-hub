@@ -1,3 +1,4 @@
+import { TrendArrow } from "@/components/TrendArrow";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,20 +64,21 @@ export function ReviewStep({ rows, onRow, warnings, onFix, projected, delta, loc
             onClick={() => onRow(r.key)}
             className="flex min-h-[44px] w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
           >
-            <span className="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{r.label}</span>
+            <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{r.label}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{r.value}</span>
             {r.changed && <Badge variant="secondary" className="shrink-0">Changed</Badge>}
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         ))}
         <div className="flex items-baseline justify-between px-4 py-4">
-          <span className="text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Projected points</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Projected points</span>
           <span>
             <span data-testid="review-projected" className="text-[32px] font-black tabular-nums text-primary">
               {projected === null ? "—" : projected.toFixed(1)}
             </span>
             {typeof delta === "number" && (
               <span data-testid="review-delta" className={`ml-1.5 text-[13px] font-semibold ${deltaTone}`}>
+                <TrendArrow value={delta} />
                 {Math.abs(delta) < 0.05 ? "±0.0" : fmtGain(delta)}
               </span>
             )}

@@ -7,6 +7,10 @@ import { planStorageKey, seedPlan, type StoredPlan } from "@/lib/gwPlan";
 import type { PlanRemote } from "@/lib/gwPlanRemote";
 import type { FplPosition, FplSquad, FplTeamRecommendationPlayer } from "@/lib/fplAssistantApi";
 
+// Every test injects a fake remote; stub the real client so the suite loads
+// without Supabase settings in .env.
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+
 const mk = (id: number, pos: FplPosition): FplTeamRecommendationPlayer => ({
   player_id: id, web_name: `P${id}`, pos, team_short: "AAA", team_name: "A", is_captain: id === 5, is_vice_captain: id === 6, multiplier: 1, xpts: 3,
 });

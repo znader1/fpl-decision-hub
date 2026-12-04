@@ -25,7 +25,7 @@ const EvCurve = ({ points }: { points: ChipPlanRecommendation["ev_curve"] }) => 
   const hasOdds = points.some((p) => p.p_beats_bar !== undefined);
   return (
     <div className="mt-2">
-      <div className="flex items-end gap-1 h-10" aria-label="EV by gameweek">
+      <div className="flex items-end gap-1 h-14" aria-label="EV by gameweek">
         {points.map((p) => {
           const odds = p.p_beats_bar;
           const title =
@@ -34,7 +34,7 @@ const EvCurve = ({ points }: { points: ChipPlanRecommendation["ev_curve"] }) => 
             (p.european ? ` · ${p.european} in European weeks` : "") +
             (p.post_break ? " · post-break" : "");
           return (
-            <div key={p.gw} className="flex flex-col items-center gap-0.5">
+            <div key={p.gw} className="flex min-w-[26px] flex-col items-center gap-0.5">
               <div
                 className="w-4 rounded-t bg-primary"
                 style={{
@@ -46,19 +46,28 @@ const EvCurve = ({ points }: { points: ChipPlanRecommendation["ev_curve"] }) => 
               {/* The bar above owns the tooltip; repeating `title` here made
                   every GW's title match two elements. */}
               <span
-                className={`text-[9px] ${
+                className={`text-[10px] ${
                   p.post_break || p.european ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"
                 }`}
               >
                 {p.gw}
+                {/* A mark, not just amber, for a post-break or European week. */}
+                {(p.post_break || p.european) && "*"}
               </span>
+              {/* The chance is written, not only shaded (colour-blind pass). */}
+              {odds !== undefined && (
+                <span data-testid="ev-odds" className="text-[10px] font-semibold tabular-nums text-foreground">
+                  {pct(odds)}
+                </span>
+              )}
             </div>
           );
         })}
       </div>
       {hasOdds && (
         <p className="text-[10px] text-muted-foreground mt-1">
-          bar height = EV · shade = chance the chip beats its bar that week
+          bar height = EV · % = chance the chip beats its bar that week
+          {points.some((p) => p.post_break || p.european) && " · * = after a break or a European week"}
         </p>
       )}
     </div>
@@ -248,7 +257,7 @@ const Tag = ({ tone, title, children }: { tone: "amber" | "blue" | "red" | "gree
     muted: "border-muted-foreground/30 text-muted-foreground",
   }[tone];
   return (
-    <span title={title} className={`rounded-full border px-1.5 py-px text-[9px] font-semibold leading-tight whitespace-nowrap max-w-full overflow-hidden text-ellipsis ${cls}`}>
+    <span title={title} className={`rounded-full border px-1.5 py-px text-[10px] font-semibold leading-tight whitespace-nowrap max-w-full overflow-hidden text-ellipsis ${cls}`}>
       {children}
     </span>
   );
@@ -268,7 +277,7 @@ const CalendarCell = ({ row, isCurrent }: { row: ChipCalendarRow; isCurrent: boo
     >
       <div className="flex items-baseline justify-between gap-1">
         <span className="text-xs font-bold">GW{row.gw}</span>
-        {deadline && <span className="text-[9px] text-muted-foreground whitespace-nowrap">{deadline}</span>}
+        {deadline && <span className="text-[10px] text-muted-foreground whitespace-nowrap">{deadline}</span>}
       </div>
       <div className="flex flex-wrap gap-1">
         {row.post_break && (

@@ -82,7 +82,7 @@ export const JerseyIcon = ({ team, number, size = "md", isCaptain = false }: Jer
       {/* Captain badge */}
       {isCaptain && (
         <div
-          className="absolute -top-1 -right-1 rounded-full flex items-center justify-center text-[8px] font-bold border border-background"
+          className="absolute -top-1 -right-1 rounded-full flex items-center justify-center text-[10px] font-bold border border-background"
           style={{
             width: s.badgeSize,
             height: s.badgeSize,

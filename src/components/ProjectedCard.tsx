@@ -1,3 +1,4 @@
+import { TrendArrow } from "@/components/TrendArrow";
 import { fmtGain } from "@/lib/format";
 
 interface ProjectedCardProps {
@@ -33,7 +34,7 @@ export function ProjectedCard({ gw, projected, delta, percentile, top10kAvg, ove
 
   return (
     <section aria-label={`Projected GW${gw}`} className="rounded-xl border border-border bg-card p-4">
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Projected GW{gw}</p>
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Projected GW{gw}</p>
       <div className="mb-4 flex items-center gap-3.5">
         {hasRing && (
           <div
@@ -45,7 +46,7 @@ export function ProjectedCard({ gw, projected, delta, percentile, top10kAvg, ove
           >
             <div className="flex h-[60px] w-[60px] flex-col items-center justify-center rounded-full bg-card">
               <span className="text-[15px] font-black tabular-nums text-foreground">{Math.round(percentile as number)}%</span>
-              <span className="text-[9px] text-muted-foreground">TOP</span>
+              <span className="text-[11px] text-muted-foreground">TOP</span>
             </div>
           </div>
         )}
@@ -59,6 +60,7 @@ export function ProjectedCard({ gw, projected, delta, percentile, top10kAvg, ove
                 data-testid="projected-delta"
                 className={`font-semibold ${delta > 0.05 ? "text-accent" : delta < -0.05 ? "text-fdr-4" : "text-muted-foreground"}`}
               >
+                <TrendArrow value={delta} />
                 {Math.abs(delta) < 0.05 ? "±0.0" : fmtGain(delta)}
               </span>
               <span className="ml-1 text-muted-foreground">vs. your squad with no changes</span>

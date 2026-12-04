@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { TrendArrow } from "@/components/TrendArrow";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { JerseyIcon } from "@/components/JerseyIcon";
@@ -73,7 +74,7 @@ function PlannerMovesCard({ custom, onClear }: { custom: CustomMoves; onClear?: 
         </div>
       ))}
       <div className="flex items-baseline gap-2">
-        <span className={`text-[34px] font-black leading-none tracking-tight tabular-nums ${net >= 0 ? "text-accent" : "text-fdr-4"}`}>{fmtGain(net)}</span>
+        <span className={`text-[34px] font-black leading-none tracking-tight tabular-nums ${net >= 0 ? "text-accent" : "text-fdr-4"}`}><TrendArrow value={net} />{fmtGain(net)}</span>
         <span className="text-xs text-muted-foreground">
           xPts over {custom.horizonGws} GWs{custom.hitCost > 0 ? ` after the −${custom.hitCost} hit` : `, ${n === 1 ? "free transfer" : "all free"}`}
         </span>
@@ -175,7 +176,7 @@ function TransferChoices({ options, value, pick = null, onPick, loading = false,
                 </div>
               ))}
               <div className="flex items-baseline gap-2">
-                <span className={`text-[34px] font-black leading-none tracking-tight tabular-nums ${make.gain >= 0 ? "text-accent" : "text-fdr-4"}`}>{fmtGain(make.gain)}</span>
+                <span className={`text-[34px] font-black leading-none tracking-tight tabular-nums ${make.gain >= 0 ? "text-accent" : "text-fdr-4"}`}><TrendArrow value={make.gain} />{fmtGain(make.gain)}</span>
                 <span className="text-xs text-muted-foreground">{make.meta}</span>
               </div>
               <p className="text-[13px] leading-relaxed text-foreground/80">{make.why}</p>
@@ -201,7 +202,7 @@ function TransferChoices({ options, value, pick = null, onPick, loading = false,
 
       {alsoConsidered.length > 0 && (
         <div role="radiogroup" aria-label="Also considered" className="flex flex-col gap-2">
-          <span className="px-1 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Also considered · pick one instead</span>
+          <span className="px-1 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Also considered · pick one instead</span>
           {alsoConsidered.map((a) => {
             const checked = value === "make" && !hasCustom && pick?.sell === a.sellId && pick?.buy === a.buyId;
             return (

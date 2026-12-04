@@ -92,7 +92,7 @@ export function PlayerKnowledgePanel({ pool, todayISO }: { pool: PoolPlayer[]; t
             : <ul className="text-xs space-y-0.5">
                 {Object.entries(digest.proposals.players).map(([id, e]) => (
                   <li key={id}>
-                    <span className={`mr-1 px-1 rounded text-[10px] ${e.source === "fpl_bootstrap"
+                    <span className={`mr-1 px-1 rounded text-[11px] ${e.source === "fpl_bootstrap"
                       ? "bg-red-700/80 text-white" : "bg-sky-700/70 text-white"}`}>
                       {e.source === "fpl_bootstrap" ? "injury" : "news"}
                     </span>

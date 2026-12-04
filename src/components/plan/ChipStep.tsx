@@ -1,3 +1,4 @@
+import { TrendArrow } from "@/components/TrendArrow";
 import { Badge } from "@/components/ui/badge";
 import { fmtGain } from "@/lib/format";
 import type { PlanChip } from "@/lib/gwPlan";
@@ -30,6 +31,7 @@ export function ChipStep({ options, value, onPick }: ChipStepProps) {
                 o.gain === null ? "text-muted-foreground" : o.chip === "none" || o.gain === 0 ? "text-foreground" : o.gain > 0 ? "text-accent" : "text-fdr-4"
               }`}
             >
+              {o.chip !== "none" && <TrendArrow value={o.gain} />}
               {o.gain === null ? "—" : fmtGain(o.gain)}
               {o.gainNote && <span className="ml-1.5 text-xs font-medium text-muted-foreground">{o.gainNote}</span>}
             </div>

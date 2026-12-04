@@ -12,7 +12,7 @@ interface PlannerRailProps {
 }
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
-  <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{children}</p>
+  <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{children}</p>
 );
 
 /** Planner right rail: chip windows inside the grid, weakest links, FDR legend. */
@@ -85,9 +85,10 @@ export function PlannerRail({ chips, links, horizon, recommendationState = "read
       </section>
 
       <div data-testid="fdr-legend" className="mt-auto flex flex-col gap-2 pt-2">
-        <div className="flex justify-between text-[11px] text-muted-foreground">
-          <span>Easy</span>
-          <span>Hard</span>
+        <div className="grid grid-cols-5 gap-[3px] text-center text-[11px] text-muted-foreground">
+          <span className="col-span-2">Easy</span>
+          <span>Medium</span>
+          <span className="col-span-2">Hard</span>
         </div>
         <div className="grid grid-cols-5 gap-[3px]">
           <div className="h-1.5 rounded-full bg-fdr-1" />

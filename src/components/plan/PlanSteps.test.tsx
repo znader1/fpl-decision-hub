@@ -326,7 +326,7 @@ describe("ReviewStep", () => {
     expect(onRow).toHaveBeenCalledWith("captain");
     expect(screen.getAllByText("Changed")).toHaveLength(1);
     expect(screen.getByTestId("review-projected").textContent).toBe("68.4");
-    expect(screen.getByTestId("review-delta").textContent).toBe("+2.4");
+    expect(screen.getByTestId("review-delta").textContent).toBe("▲+2.4");
   });
 
   it("shows a warning with a Fix button", () => {

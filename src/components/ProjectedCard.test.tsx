@@ -18,7 +18,7 @@ describe("ProjectedCard", () => {
     const { rerender } = render(<ProjectedCard gw={29} projected={66} delta={0} />);
     expect(screen.getByTestId("projected-delta").textContent).toBe("±0.0");
     rerender(<ProjectedCard gw={29} projected={66} delta={-1.2} />);
-    expect(screen.getByTestId("projected-delta").textContent).toBe("−1.2");
+    expect(screen.getByTestId("projected-delta").textContent).toBe("▼−1.2");
     expect(screen.getByTestId("projected-delta").className).toContain("text-fdr-4");
   });
 
