@@ -42,6 +42,7 @@ import {
   captainNotices,
   chipSwitchWarning,
   firstUnfinishedStep,
+  shouldRunPickOnAdvance,
   footerFor,
   nextStep,
   prevStep,
@@ -1035,13 +1036,25 @@ const Index = () => {
       else setPlan({ locked: true });
       return;
     }
-    if (step === "squad") {
-      goStep(firstUnfinishedStep(weekDecisions));
-      return;
+    const to = step === "squad" ? firstUnfinishedStep(weekDecisions) : nextStep(step);
+    // Start / Next is the user asking to move on: open Transfers / Captain with
+    // ZN Pick already working rather than waiting for another click.
+    const runPick = shouldRunPickOnAdvance({
+      to,
+      hasPlanRec: Boolean(planRec),
+      pending: recommendationMutation.isPending,
+      canRecommend,
+      planChip: plan.chip,
+    });
+    if (step !== "squad") setPlan((p) => ({ reviewed: { ...p.reviewed, [step]: true } }));
+    if (to) goStep(to);
+    // The steps run what the plan plays (stepStrategy), even when leaving the
+    // squad step from a wildcard preview: goStep has just dropped that preview.
+    if (runPick && typeof deadlineGw === "number") {
+      setSelectedGW(deadlineGw);
+      setSquadGW(deadlineGw);
+      runRecommendation(deadlineGw, stepStrategy);
     }
-    setPlan((p) => ({ reviewed: { ...p.reviewed, [step]: true } }));
-    const next = nextStep(step);
-    if (next) goStep(next);
   };
   const onFooterBack = () => {
     const prev = prevStep(step);
