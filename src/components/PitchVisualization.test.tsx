@@ -20,10 +20,11 @@ const renderPitch = (team?: FplSquad) =>
   );
 
 describe("Command Center pitch header", () => {
-  it("names the team and explains the glow", () => {
+  it("puts no second heading over the pitch: no team name, no glow legend", () => {
+    // Cards label their own number now, so the legend row was a title over a title.
     renderPitch(squad);
-    expect(screen.getByRole("heading", { name: "Aubameyangiality" })).toBeTruthy();
-    expect(screen.getByText("Glow = xPts this GW")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Aubameyangiality" })).toBeNull();
+    expect(screen.queryByText("Glow = xPts this GW")).toBeNull();
   });
 
   it("draws an aura behind every starter and labels the bench strip BENCH", () => {

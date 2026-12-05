@@ -35,7 +35,7 @@ export const ChipNudgeCard = ({ nudge, activeChipStrategy, onOpenChipStep }: Pro
           <p className="min-w-0">{wildcardVerdict(nudge)}</p>
         </div>
         <Link
-          to="/app/wildcard"
+          to="/app/squad-builder"
           className="w-full shrink-0 rounded-md border border-primary/50 px-3 py-1.5 text-center text-xs font-semibold text-primary transition-colors hover:bg-primary/10 sm:ml-auto sm:w-auto"
         >
           See the squad

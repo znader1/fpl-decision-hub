@@ -15,7 +15,7 @@ interface TransferPlannerProps {
  * card's move cards + collapsed staircase are the only advice on this tab.
  * The beam alternatives list and Hot Targets moved off entirely: the beam
  * still feeds Apply indexing server-side but is no longer displayed, and
- * Hot Targets now lives on the Watchlist tab (`HotTargets.tsx`). */
+ * Hot Targets went with the Watchlist tab (2026-12); the Planner swap list ranks buys. */
 export const TransferPlanner = ({ transfers, planSlot, isLoading = false, horizonGws }: TransferPlannerProps) => {
   const hasMoves = (transfers?.moves ?? []).length > 0;
   const window = horizonGws === 1 ? "this GW" : `over the next ${horizonGws ?? 3} GWs`;

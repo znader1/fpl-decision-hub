@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DeadlineCountdown } from "./DeadlineCountdown";
 import { Button } from "@/components/ui/button";
@@ -6,6 +5,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,10 +22,15 @@ const appLinks = [
   { label: "Squad", to: "/app" },
   { label: "Planner", to: "/app/fixtures" },
   { label: "League", to: "/app/league" },
-  // Secondary route: off the strip below lg (five tabs + pill + Sign out don't fit at md).
-  { label: "Draft squad", to: "/app/squad-picker", secondary: true },
-  { label: "Wildcard", to: "/app/wildcard", secondary: true },
+  // Wildcard squads and the from-scratch draft share one page (2026-12).
+  { label: "Squad builder", to: "/app/squad-builder" },
 ];
+
+/** A fact that lives in the account menu rather than the bar (e.g. Bank £0.5m). */
+export interface NavStat {
+  label: string;
+  value: string;
+}
 
 export interface PlanStatus {
   /** Things the user would have to change in the FPL app. */
@@ -34,18 +40,18 @@ export interface PlanStatus {
 }
 
 interface NavbarProps {
-  /** Page-specific stats shown left of the deadline pill on app routes (e.g. Bank · FT). */
-  extras?: ReactNode;
+  /** Page facts (Bank, free transfers) listed in the account menu, so the bar
+   *  keeps only the tabs, the plan status and the deadline (2026-12). */
+  stats?: NavStat[];
   /** v2 flow: "No changes yet" / "n unsaved changes" / "Plan saved". Shown at every width. */
   planStatus?: PlanStatus;
 }
 
-/** Which tab a path lights. Plan steps live under /app/plan/:step and belong to
- *  Squad, except the captain step, which the Captain tab owns. */
 /** Every plan step, the captain's included, lights Squad: the captain is a
  *  step of the plan, not a page of its own (2026-12, one place per decision). */
 export const activeTabFor = (pathname: string): string => {
   if (pathname.startsWith("/app/plan") || pathname === "/app/captain") return "/app";
+  if (pathname === "/app/wildcard" || pathname === "/app/squad-picker") return "/app/squad-builder";
   return pathname;
 };
 
@@ -70,7 +76,7 @@ function PlanStatusPill({ status }: { status: PlanStatus }) {
   );
 }
 
-export function Navbar({ extras, planStatus }: NavbarProps = {}) {
+export function Navbar({ stats = [], planStatus }: NavbarProps = {}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
@@ -132,8 +138,7 @@ export function Navbar({ extras, planStatus }: NavbarProps = {}) {
                         to={l.to}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors",
-                          l.secondary ? "hidden lg:inline-flex" : "inline-flex",
+                          "inline-flex whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors",
                           active ? "bg-white/[0.06] text-white" : "text-white/55 hover:text-white",
                         )}
                       >
@@ -145,46 +150,63 @@ export function Navbar({ extras, planStatus }: NavbarProps = {}) {
               )}
               {isApp && planStatus && <PlanStatusPill status={planStatus} />}
               {isApp && (
-                // Stats need the room only lg+ has; at md the tab strip plus the
-                // pill plus Sign out already fill the 56px row. Phones get neither
-                // — the drawer and the GW bar carry the same facts.
-                <div className="hidden md:flex items-center gap-4 text-xs text-muted-foreground">
-                  <div className="hidden lg:flex items-center gap-4">{extras}</div>
+                <div className="hidden md:flex items-center">
                   <DeadlineCountdown />
                 </div>
               )}
-              {isApp && (
+              {isApp ? (
+                // One menu for everything else: the other tabs on phones, then
+                // Bank / free transfers, then Sign out.
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="md:hidden text-white/70 hover:text-white"
-                      aria-label="Open navigation menu"
+                      className="text-white/70 hover:text-white"
+                      aria-label="Open menu"
+                      data-testid="account-menu"
                     >
                       <Menu className="h-5 w-5" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
+                  <DropdownMenuContent align="end" className="min-w-[190px]">
                     {appLinks
                       .filter((l) => l.to !== activeTab)
                       .map((l) => (
-                        <DropdownMenuItem key={l.to} asChild>
+                        <DropdownMenuItem key={l.to} asChild className="md:hidden">
                           <Link to={l.to}>{l.label}</Link>
                         </DropdownMenuItem>
                       ))}
+                    {stats.length > 0 && (
+                      <>
+                        <DropdownMenuSeparator className="md:hidden" />
+                        <DropdownMenuLabel className="sr-only">Your team</DropdownMenuLabel>
+                        {stats.map((st) => (
+                          <div key={st.label} data-testid="nav-stat" className="flex items-center justify-between gap-4 px-2 py-1.5 text-sm">
+                            <span className="text-muted-foreground">{st.label}</span>
+                            <b className="font-semibold text-foreground">{st.value}</b>
+                          </div>
+                        ))}
+                        <DropdownMenuSeparator />
+                      </>
+                    )}
+                    <DropdownMenuItem onSelect={handleSignOut} className="gap-2">
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign out
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleSignOut}
+                  className="text-white/50 hover:text-white gap-1.5"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSignOut}
-                className="text-white/50 hover:text-white gap-1.5"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign out</span>
-              </Button>
             </>
           ) : (
             // Logged-out state

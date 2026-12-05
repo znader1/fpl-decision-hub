@@ -12,6 +12,8 @@ interface AiAdvisorPanelProps {
   entryId?: number;
   currentGw?: number;
   chipsRemaining?: string[];
+  /** Inside a disclosure that already names it: no own card or heading. */
+  bare?: boolean;
 }
 
 type Preset = {
@@ -31,6 +33,7 @@ export const AiAdvisorPanel = ({
   entryId,
   currentGw,
   chipsRemaining,
+  bare = false,
 }: AiAdvisorPanelProps) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,13 +76,15 @@ export const AiAdvisorPanel = ({
   };
 
   return (
-    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-primary" />
-        <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
-          ZN AI Advisor
-        </p>
-      </div>
+    <div className={bare ? "flex flex-col gap-3" : "rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col gap-3"}>
+      {!bare && (
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+            ZN AI Advisor
+          </p>
+        </div>
+      )}
 
       {!answer && !loading && !error && (
         <p className="text-xs text-muted-foreground leading-relaxed">

@@ -40,7 +40,7 @@ export function ChipStep({ options, value, onPick }: ChipStepProps) {
               // Plain anchor: this step renders outside a Router in tests and the
               // page is a lazy route, so a full navigation is fine here.
               <a
-                href="/app/wildcard"
+                href="/app/squad-builder"
                 className="text-xs font-medium text-primary underline underline-offset-2"
                 onClick={(e) => e.stopPropagation()}
               >

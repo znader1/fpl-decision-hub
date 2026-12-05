@@ -6,12 +6,12 @@ interface StepHeaderProps {
   savedBanner: boolean;
 }
 
-/** Pink eyebrow, 24/32px title, one-line sub — and the teal saved banner under it. */
+/** Title and one-line sub (the eyebrow over it went in 2026-12: the step
+ *  chips and the rail already say which step this is), one-line sub — and the teal saved banner under it. */
 export function StepHeader({ copy, savedBanner }: StepHeaderProps) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-primary">{copy.eyebrow}</p>
         <h2 className="text-2xl font-black leading-[1.1] tracking-[-0.02em] text-foreground [text-wrap:pretty] lg:text-[32px]">{copy.title}</h2>
         <p className="mt-1.5 max-w-[620px] text-[13px] leading-relaxed text-muted-foreground">{copy.sub}</p>
       </div>

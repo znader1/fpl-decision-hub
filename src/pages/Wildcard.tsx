@@ -24,7 +24,7 @@ const BUDGET_SOURCE_LABEL: Record<string, string> = {
   market: "market prices + bank — selling prices unavailable, may overstate a risen squad",
 };
 
-export default function Wildcard() {
+export default function Wildcard({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate();
   const { profile } = useProfile();
   const [entryId, setEntryId] = useState(getInitialEntryId);
@@ -99,12 +99,12 @@ export default function Wildcard() {
 
   const current = data ? data.presets.find((p) => p.name === selected) ?? data.presets[0] : null;
 
-  return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main className="mx-auto w-full max-w-3xl px-4 py-4">
+  const body = (
+    <>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">Wildcard squads{data ? ` · GW${data.event_id}` : ""}</h1>
+          <p className="text-sm text-muted-foreground">
+            Three full squads for your wildcard{data ? ` in GW${data.event_id}` : ""}, on your real budget.
+          </p>
           <label className="flex items-center gap-2 text-sm">
             Horizon
             <select
@@ -173,7 +173,14 @@ export default function Wildcard() {
             </details>
           </div>
         )}
-      </main>
+    </>
+  );
+
+  if (embedded) return <div className="w-full max-w-3xl">{body}</div>;
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <main className="mx-auto w-full max-w-3xl px-4 pb-4 pt-20">{body}</main>
     </div>
   );
 }

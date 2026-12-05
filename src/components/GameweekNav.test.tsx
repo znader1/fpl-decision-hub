@@ -15,20 +15,21 @@ const base = {
 };
 
 describe("live-gameweek indicator", () => {
-  it("collapses live to a dot with the refresh time on hover", () => {
+  it("says Live in words, with the refresh time on hover", () => {
     // A frozen score and a genuine zero are indistinguishable without the
-    // timestamp — it lives in the tooltip now so the bar stays one row.
+    // timestamp — it lives in the tooltip so the bar stays one row. The word
+    // is there because a dot alone was colour-only (2026-12).
     const at = new Date("2026-08-29T14:35:00Z").getTime();
     render(<GameweekNav {...base} isLiveGw updatedAt={at} />);
-    expect(screen.queryByText("Live")).toBeNull();
+    expect(screen.getByText("Live")).toBeTruthy();
     const pill = screen.getByTestId("gw-state-pill");
     expect(pill.getAttribute("title")).toMatch(/^Live · last refreshed/);
   });
 
-  it("keeps the Planning label outside a live gameweek", () => {
+  it("shows no state badge outside a live gameweek: planning is the normal state", () => {
     render(<GameweekNav {...base} isLiveGw={false} updatedAt={Date.now()} />);
-    expect(screen.getByText("Planning")).toBeTruthy();
-    expect(screen.getByTestId("gw-state-pill").getAttribute("title")).toBeNull();
+    expect(screen.queryByText("Planning")).toBeNull();
+    expect(screen.queryByTestId("gw-state-pill")).toBeNull();
   });
 
   it("omits the timestamp when nothing has been fetched yet", () => {
@@ -68,6 +69,6 @@ describe("control-bar slots", () => {
 
   it("renders without either slot", () => {
     render(<GameweekNav {...base} />);
-    expect(screen.getByText("Planning")).toBeTruthy();
+    expect(screen.getByText("GW pts")).toBeTruthy();
   });
 });

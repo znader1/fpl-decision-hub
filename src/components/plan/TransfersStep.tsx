@@ -254,7 +254,7 @@ function WildcardTransfers({ out, inn }: { out: string[]; inn: string[] }) {
       )}
       <p className="text-xs text-muted-foreground">
         To change the draft, pick another squad on the{" "}
-        <a href="/app/wildcard" className="font-semibold text-primary underline-offset-2 hover:underline">
+        <a href="/app/squad-builder" className="font-semibold text-primary underline-offset-2 hover:underline">
           Wildcard page
         </a>{" "}
         and press "Use this squad".

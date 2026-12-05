@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Trophy, Target, Shield, Zap } from "lucide-react";
+import { Loader2, Target, Shield, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -139,14 +139,6 @@ const League = () => {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <div className="container mx-auto px-4 pt-20 pb-8 max-w-5xl">
-        <div className="flex items-center gap-3 mb-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Trophy className="h-6 w-6 text-primary" />
-            Mini-league strategy
-          </h1>
-          <Badge variant="outline" className="text-[11px]">Beta</Badge>
-        </div>
-
         {!entryId && (
           <Card className="p-6 mb-6">
             <h2 className="font-semibold mb-2">Enter your FPL ID</h2>

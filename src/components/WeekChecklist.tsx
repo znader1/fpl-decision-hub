@@ -13,7 +13,7 @@ interface WeekChecklistProps {
   dirty?: boolean;
 }
 
-/** "THIS WEEK · n of 4 decisions made" — the Command Center's left-rail checklist,
+/** "n of 4 decisions made" — the Command Center's left-rail checklist,
  *  and since the v2 flow the way between steps. */
 export function WeekChecklist({ decisions, onSelect, activeStep, onReset, dirty = false }: WeekChecklistProps) {
   const done = decisions.filter((d) => d.done).length;
@@ -53,8 +53,8 @@ export function WeekChecklist({ decisions, onSelect, activeStep, onReset, dirty 
 
   return (
     <section aria-label="This week's decisions">
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-[.08em] text-muted-foreground">This week</p>
-      <p className="mb-3.5 text-lg font-extrabold tracking-tight text-foreground">
+      {/* One heading, not an eyebrow over a title (2026-12). */}
+      <p className="mb-2.5 text-[15px] font-bold tracking-tight text-foreground">
         {done} of {decisions.length} decisions made
       </p>
       <div className="mb-4 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

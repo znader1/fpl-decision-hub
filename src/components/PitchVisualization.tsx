@@ -239,7 +239,6 @@ export const PitchVisualization = ({
   }, [displayedTeam]);
   const incomingFromTeam = useMemo(() => (team ? findIncomingPlayers(team) : {}), [team]);
   const incoming = incomingProp ?? incomingFromTeam;
-  const teamName = team?.entry?.team_name ?? undefined;
 
   const starter = (player: FplTeamRecommendationPlayer): Player => ({
     ...toPitchPlayer(player, captainId, viceId, getFixtureForPlayer(player), isLiveGw, showActualPoints, incoming[player.player_id]),
@@ -297,7 +296,7 @@ export const PitchVisualization = ({
     // being a direct flex-row child — without it, the default flex min-height:auto
     // would let content push past the available height instead of scrolling.
     <div className="flex-1 min-w-0 lg:min-h-0 p-2 sm:p-4 lg:overflow-y-auto">
-      <div className="w-full max-w-3xl mx-auto">
+      <div className="w-full max-w-3xl mx-auto xl:max-w-4xl">
 
         {/* Squad / ZN Pick toggle. Rendered inside the gameweek bar rather than
             above it: two stacked control strips cost ~60px of vertical space,
@@ -311,9 +310,8 @@ export const PitchVisualization = ({
         )}
 
         {substitutionNotice && (
-          <div className="mb-4 rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            {substitutionNotice}
-          </div>
+          // A note, not a banner: one muted line (2026-12).
+          <p className="mb-2 px-1 text-xs text-muted-foreground">{substitutionNotice}</p>
         )}
 
         {!compact && (
@@ -367,24 +365,8 @@ export const PitchVisualization = ({
         />
         )}
 
-        {hasTeam && !compact && (
-          <div className="mb-1.5 flex items-end justify-between gap-3 px-1">
-            {teamName ? (
-              <h2 className="truncate text-sm font-semibold tracking-tight text-muted-foreground">{teamName}</h2>
-            ) : (
-              <span />
-            )}
-            <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-              <span
-                aria-hidden
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ background: "radial-gradient(circle, hsl(var(--primary)) 0, transparent 70%)" }}
-              />
-              Glow = xPts this GW
-            </div>
-          </div>
-        )}
-
+        {/* The team name and the "Glow = xPts" legend used to sit here as a
+            second heading over the pitch; cards now label their own number. */}
         {/* Pitch height follows the viewport instead of a fixed 600px. On a 14"
             laptop the fixed height pushed the bench below the fold; on a large
             monitor it left the pitch stranded at 600px with dead space around
@@ -474,7 +456,7 @@ export const PitchVisualization = ({
                   <span className="h-px flex-1 bg-border" />
                 </div>
                 <Button asChild variant="outline" className="w-full">
-                  <Link to="/app/squad-picker">No team yet? Draft my squad →</Link>
+                  <Link to="/app/squad-builder?tab=draft">No team yet? Draft my squad →</Link>
                 </Button>
               </div>
             </div>

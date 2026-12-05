@@ -1,5 +1,5 @@
 // Squad drafter: simple style-first form on top, expert knobs under the
-// Advanced collapse. Live at /app/squad-picker; backend routes need
+// Advanced collapse. Live as the "Draft from scratch" tab of /app/squad-builder; backend routes need
 // SQUAD_PICKER_MODE=1.
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -53,7 +53,7 @@ const DEFAULTS: SquadBuildParams = {
 type DraftResult = SquadBuildResult &
   Partial<Omit<LineupResult, keyof SquadBuildResult>>;
 
-export default function SquadPicker() {
+export default function SquadPicker({ embedded = false }: { embedded?: boolean } = {}) {
   // Draft survives reloads: hydrate once from localStorage, save on change below.
   const [storedDraft] = useState(() =>
     parseDraft(localStorage.getItem(DRAFT_STORAGE_KEY))
@@ -190,16 +190,11 @@ export default function SquadPicker() {
     setSquadIds(lastGood.squad.map((p) => p.player_id));
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <Navbar />
-      <div className="mx-auto max-w-6xl p-4 pt-20 space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">Draft your squad</h1>
-        <p className="text-sm text-muted-foreground">
-          Auto-pick a 15 for your budget and style, then tweak it player by player.
-        </p>
-      </div>
+  const body = (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Auto-pick a 15 for your budget and style, then tweak it player by player.
+      </p>
 
       <Card className="p-4 space-y-4">
         <div className="flex flex-wrap items-end gap-4">
@@ -609,7 +604,16 @@ export default function SquadPicker() {
           </Tabs>
         </>
       )}
-      </div>
+    </>
+  );
+
+  // Inside the Squad builder the page supplies the navbar and the tab strip,
+  // which already names this view: no title of its own (2026-12).
+  if (embedded) return <div className="space-y-4">{body}</div>;
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Navbar />
+      <div className="mx-auto max-w-6xl p-4 pt-20 space-y-4">{body}</div>
     </div>
   );
 }
