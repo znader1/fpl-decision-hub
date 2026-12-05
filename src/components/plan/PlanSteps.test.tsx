@@ -242,7 +242,7 @@ describe("BenchStep", () => {
     const [benchGk, sub] = r.bench;
     void benchGk;
     const drop = r.xi.find((id) => lookup[id].pos === lookup[sub].pos && id !== r.cap)!;
-    const zn = { xi: r.xi.map((id) => (id === drop ? sub : id)), bench: r.bench, formation: [4, 4, 2] as [number, number, number], starts: [sub], drops: [drop], gain: 1.2 };
+    const zn = { xi: r.xi.map((id) => (id === drop ? sub : id)), bench: r.bench, formation: [4, 4, 2] as [number, number, number], starts: [sub], drops: [drop], gain: 1.2, avoids: [], clashes: [] };
     const onUse = vi.fn();
     render(<BenchStep resolved={r} lookup={lookup} swapSelection={null} onSwapSelect={() => {}} onMoveBench={() => {}} autoSub="" message={null} znLineup={zn} onUseZnLineup={onUse} />);
     const card = screen.getByTestId("zn-lineup");
@@ -250,6 +250,17 @@ describe("BenchStep", () => {
     expect(card.textContent).toContain(`Start ${lookup[sub].web_name} instead of ${lookup[drop].web_name}: +1.2 xPts`);
     fireEvent.click(within(card).getByRole("button", { name: "Use ZN Pick's lineup" }));
     expect(onUse).toHaveBeenCalled();
+  });
+
+  it("says in words when ZN Pick gives up xPts to stop own players facing each other", () => {
+    const [, sub] = r.bench;
+    const drop = r.xi.find((id) => lookup[id].pos === lookup[sub].pos && id !== r.cap)!;
+    const att = r.xi.find((id) => ["MID", "FWD"].includes(lookup[id].pos) && id !== drop)!;
+    const clash = { defender: drop, attacker: att };
+    const zn = { xi: r.xi.map((id) => (id === drop ? sub : id)), bench: r.bench, formation: [4, 4, 2] as [number, number, number], starts: [sub], drops: [drop], gain: -0.3, avoids: [clash], clashes: [] };
+    render(<BenchStep resolved={r} lookup={lookup} swapSelection={null} onSwapSelect={() => {}} onMoveBench={() => {}} autoSub="" message={null} znLineup={zn} onUseZnLineup={() => {}} clashes={[clash]} />);
+    expect(screen.getByTestId("zn-lineup").textContent).toContain(`−0.3 xPts this week, but ${lookup[drop].web_name} (${lookup[drop].team_short}) no longer faces your ${lookup[att].web_name}`);
+    expect(screen.getByTestId("lineup-clashes").textContent).toContain(`Playing each other: ${lookup[drop].web_name} (${lookup[drop].team_short}) faces your ${lookup[att].web_name} (${lookup[att].team_short})`);
   });
 
   it("shows no lineup card when ZN Pick agrees", () => {

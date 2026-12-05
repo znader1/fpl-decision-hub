@@ -35,6 +35,7 @@ import {
   type PlanStep,
   znLineup,
   znLineupPatch,
+  lineupClashes,
   znCaptainDefault,
   znLineupDefault,
   type CustomMoves,
@@ -1339,6 +1340,7 @@ const Index = () => {
                     onApplySuggested={benchSuggestion ? () => setPlan({ bench: benchSuggestion }) : undefined}
                     znLineup={znXi}
                     onUseZnLineup={adoptZnLineup}
+                    clashes={lineupClashes(resolvedPlan.xi, playerLookup)}
                   />
                 </div>
               )}
