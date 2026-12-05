@@ -329,3 +329,32 @@ describe("Summary tab with a GW plan", () => {
     expect(screen.getByText(/vs\. your squad with no changes/)).toBeTruthy();
   });
 });
+
+describe("Why panel (2026-12)", () => {
+  it("takes no room until ZN Pick has answered or is working", () => {
+    const { container, rerender } = render(<RecommendationsPanel />);
+    expect(container.innerHTML).toBe("");
+    rerender(<RecommendationsPanel isRecommending />);
+    expect(screen.getByTestId("why-panel")).toBeTruthy();
+  });
+
+  it("has three read-only tabs: This week, Transfers, Chips (no Watchlist)", () => {
+    render(<RecommendationsPanel recommendation={SAMPLE_TEAM_RECOMMENDATION} />);
+    const panel = screen.getByTestId("why-panel");
+    expect(within(panel).getByRole("button", { name: /this week/i })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^transfers/i })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /chips/i })).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: /watchlist/i })).toBeNull();
+  });
+
+  it("lists the old Watchlist flags under the summary with a word for the severity", () => {
+    const rec = {
+      ...SAMPLE_TEAM_RECOMMENDATION,
+      squad_insights: { summary_points: [{ text: "Saka is a doubt.", severity: "high" }, { text: "Two Arsenal defenders.", severity: "low" }] },
+    } as unknown as FplTeamRecommendation;
+    render(<RecommendationsPanel recommendation={rec} />);
+    const flags = screen.getByRole("list", { name: "Flags" });
+    expect(flags.textContent).toContain("ActSaka is a doubt.");
+    expect(flags.textContent).toContain("NoteTwo Arsenal defenders.");
+  });
+});

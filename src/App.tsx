@@ -28,8 +28,7 @@ const Replay = /* @__PURE__ */ lazy(() => import("./pages/Replay"));
 // Lazy so the picker's panels stay out of the initial bundle; loaded on
 // first visit to /app/squad-picker.
 const SquadPicker = lazy(() => import("./pages/SquadPicker"));
-// Wildcard v2 comparison page: lazy, loaded on first visit to /app/wildcard.
-const Wildcard = lazy(() => import("./pages/Wildcard"));
+const SquadBuilder = lazy(() => import("./pages/SquadBuilder"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -69,31 +68,25 @@ const App = () => (
               <Route path="/app/plan/:step" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               {/* The standalone Captain Lab became the flow's captain step. */}
               <Route path="/app/captain" element={<Navigate to="/app/plan/captain" replace />} />
+              {/* Wildcard squads and the from-scratch draft are one page (2026-12);
+                  the old addresses land on the matching tab. */}
               <Route
-                path="/app/wildcard"
+                path="/app/squad-builder"
                 element={
                   <ProtectedRoute>
                     <Suspense fallback={null}>
-                      <Wildcard />
+                      <SquadBuilder />
                     </Suspense>
                   </ProtectedRoute>
                 }
               />
+              <Route path="/app/wildcard" element={<Navigate to="/app/squad-builder" replace />} />
+              <Route path="/app/squad-picker" element={<Navigate to="/app/squad-builder?tab=draft" replace />} />
               <Route path="/app/league" element={<ProtectedRoute><League /></ProtectedRoute>} />
               <Route path="/app/fixtures" element={<ProtectedRoute><Fixtures /></ProtectedRoute>} />
               {import.meta.env.DEV && import.meta.env.VITE_REPLAY_MODE === "1" && (
                 <Route path="/replay" element={<Suspense fallback={null}><Replay /></Suspense>} />
               )}
-              <Route
-                path="/app/squad-picker"
-                element={
-                  <ProtectedRoute>
-                    <Suspense fallback={null}>
-                      <SquadPicker />
-                    </Suspense>
-                  </ProtectedRoute>
-                }
-              />
               {/* Old dev bookmark */}
               {import.meta.env.DEV && import.meta.env.VITE_SQUAD_PICKER === "1" && (
                 <Route path="/squad" element={<Suspense fallback={null}><SquadPicker /></Suspense>} />

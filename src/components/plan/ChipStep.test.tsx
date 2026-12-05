@@ -17,7 +17,7 @@ describe("ChipStep", () => {
     const onPick = vi.fn();
     render(<ChipStep options={options} value={null} onPick={onPick} />);
     const link = screen.getByText("Compare three wildcard squads");
-    expect(link.closest("a")?.getAttribute("href")).toBe("/app/wildcard");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/app/squad-builder");
     fireEvent.click(link);
     expect(onPick).not.toHaveBeenCalled();
   });

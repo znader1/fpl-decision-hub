@@ -49,6 +49,9 @@ const formatPoints = (points: number) => {
   return points.toFixed(2).replace(/\.?0+$/, "");
 };
 
+/** One decimal on the card: "5.8 xPts" fits the 58px phone card, "5.82" didn't need to. */
+const formatXpts = (points: number) => (Number.isFinite(points) ? (Math.round(points * 10) / 10).toString() : "—");
+
 const formatPercent = (value?: number | null) =>
   typeof value === "number" && Number.isFinite(value) ? `${Math.round(value * 100)}%` : "—";
 
@@ -193,32 +196,23 @@ export const PlayerCard = ({ player }: PlayerCardProps) => {
                 <span className="text-[10px] leading-none text-muted-foreground">{player.team}</span>
               )}
             </div>
-            <div className="flex justify-center gap-1 whitespace-nowrap text-[10px] mt-0.5">
+            {/* One labelled number per card (2026-12): real points once the
+                gameweek has them, otherwise this GW's xPts. The other number
+                lives in the tap/hover breakdown. */}
+            <p data-testid="card-number" className="mt-0.5 whitespace-nowrap text-[10px]">
               {hasActualPoints ? (
-                <>
-                  <span
-                    className={
-                      isLiveScore
-                        ? "font-semibold text-emerald-400"
-                        : "font-semibold text-foreground"
-                    }
-                    title={isLiveScore ? "Live points" : "Final points"}
-                  >
-                    {formatPoints(displayPoints)}
-                  </span>
-                  {hasProjectedPoints && (
-                    <>
-                      <span className="text-muted-foreground/60">·</span>
-                      <span className="text-muted-foreground/70" title="Projected points">
-                        {formatPoints(player.points)}
-                      </span>
-                    </>
-                  )}
-                </>
+                <span
+                  className={isLiveScore ? "font-semibold text-emerald-400" : "font-semibold text-foreground"}
+                  title={isLiveScore ? "Live points" : "Final points"}
+                >
+                  {formatPoints(displayPoints)} {displayPoints === 1 ? "pt" : "pts"}
+                </span>
               ) : (
-                <span className="font-semibold text-primary">{formatPoints(player.points)}</span>
+                <span className="font-semibold text-primary" title="Projected points this gameweek">
+                  {hasProjectedPoints ? `${formatXpts(player.points)} xPts` : "—"}
+                </span>
               )}
-            </div>
+            </p>
           </div>
         </div>
       </HoverCardTrigger>
@@ -226,6 +220,12 @@ export const PlayerCard = ({ player }: PlayerCardProps) => {
         <div>
           <p className="text-sm font-semibold text-foreground">{player.name}</p>
           <p className="text-xs text-muted-foreground">{player.teamName ?? player.team}</p>
+          {hasActualPoints && hasProjectedPoints && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {isLiveScore ? "Live" : "Scored"}: <span className="font-semibold text-foreground">{formatPoints(displayPoints)} pts</span>
+              {" · "}Projected: <span className="font-semibold text-foreground">{formatXpts(player.points)} xPts</span>
+            </p>
+          )}
         </div>
 
         {distribution && (

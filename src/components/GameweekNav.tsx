@@ -106,22 +106,19 @@ export const GameweekNav = ({
         </Button>
       </div>
 
-      {/* State pill. Live collapses to a pulsing dot (details on hover) so the
-          bar keeps everything — including the Plan button — on one row. */}
-      <div
-        className="hidden items-center gap-1.5 shrink-0 rounded-full bg-muted/50 px-2 py-0.5 sm:flex"
-        title={
-          isLiveGw
-            ? `Live${updatedLabel ? ` · last refreshed ${updatedLabel}` : ""}`
-            : undefined
-        }
-        data-testid="gw-state-pill"
-      >
-        <span className={`h-1.5 w-1.5 rounded-full ${stateDotClass}`} />
-        {!isLiveGw && (
-          <span className="hidden lg:inline text-[11px] font-medium text-muted-foreground">{stateLabel}</span>
-        )}
-      </div>
+      {/* State pill, live gameweeks only and always with the word (2026-12):
+          planning is the normal state and needs no badge, and a dot alone
+          was colour-only. */}
+      {isLiveGw && (
+        <div
+          className="hidden items-center gap-1.5 shrink-0 rounded-full bg-muted/50 px-2 py-0.5 sm:flex"
+          title={`Live${updatedLabel ? ` · last refreshed ${updatedLabel}` : ""}`}
+          data-testid="gw-state-pill"
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${stateDotClass}`} />
+          <span className="text-[11px] font-medium text-muted-foreground">{stateLabel}</span>
+        </div>
+      )}
 
       {/* Stats */}
       {/* Clips rather than overflowing: in a crowded row the label truncates and
@@ -129,18 +126,18 @@ export const GameweekNav = ({
       <div className="flex items-center gap-2 min-w-0 overflow-hidden sm:gap-4">
         <div className="flex items-center gap-1 min-w-0 sm:gap-1.5">
           <Star className="h-3.5 w-3.5 text-primary shrink-0" />
-          <span className="hidden xl:block min-w-0 truncate text-xs text-muted-foreground">
-            {isRecommendation ? "Proj. xPts" : "GW Pts"}
+          <span className="hidden lg:block shrink-0 text-xs text-muted-foreground">
+            {isRecommendation ? "Proj. xPts" : "GW pts"}
           </span>
           <span className="shrink-0 text-sm font-bold text-primary tabular-nums">{points}</span>
         </div>
 
         {!isRecommendation && rank !== "—" && (
           <>
-            <div className="hidden xl:block h-4 w-px bg-border shrink-0" />
+            <div className="hidden lg:block h-4 w-px bg-border shrink-0" />
             <div className="flex items-center gap-1 min-w-0 sm:gap-1.5">
               <Trophy className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-              <span className="hidden xl:block min-w-0 truncate text-xs text-muted-foreground">Rank</span>
+              <span className="hidden lg:block shrink-0 text-xs text-muted-foreground">Rank</span>
               {/* Full rank only where the row has room for it; the compact form
                   (1.8M) keeps the action button clear everywhere else. */}
               <span className="hidden shrink-0 text-sm font-bold text-foreground tabular-nums 2xl:inline">{rank}</span>

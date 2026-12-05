@@ -16,63 +16,61 @@ const basePlayer: Player = {
 const renderCard = (over: Partial<Player> = {}) =>
   render(<PlayerCard player={{ ...basePlayer, ...over }} />);
 
-describe("points under the player", () => {
-  it("shows the projection when no actual points exist", () => {
+describe("one labelled number under the player", () => {
+  const number = () => screen.getByTestId("card-number").textContent;
+
+  it("shows this GW's xPts, labelled, when no actual points exist", () => {
     renderCard();
-    expect(screen.getByText("6.4")).toBeTruthy();
+    expect(number()).toBe("6.4 xPts");
+  });
+
+  it("rounds the projection to one decimal so it fits a phone card", () => {
+    renderCard({ points: 5.82 });
+    expect(number()).toBe("5.8 xPts");
   });
 
   it("shows actual points for a finished gameweek, not the projection", () => {
     // Browsing back to a finished GW used to fall through to the projection
     // because the actual score was gated on isLiveGw.
     renderCard({ livePoints: 13, isLiveGw: false });
-    const actual = screen.getByTitle("Final points");
-    expect(actual.textContent).toBe("13");
+    expect(screen.getByTitle("Final points").textContent).toBe("13 pts");
+    expect(number()).toBe("13 pts");
   });
 
   it("marks actual points as live during the current gameweek", () => {
     renderCard({ livePoints: 9, isLiveGw: true });
-    expect(screen.getByTitle("Live points").textContent).toBe("9");
+    expect(screen.getByTitle("Live points").textContent).toBe("9 pts");
   });
 
-  it("shows the projection alongside the actual score", () => {
+  it("keeps only one number on the card: the projection moves to the breakdown", () => {
+    // "13 · 5.82" was two unlabelled numbers (2026-12 feedback).
     renderCard({ livePoints: 9, isLiveGw: true });
-    expect(screen.getByTitle("Projected points").textContent).toBe("6.4");
+    expect(number()).not.toContain("xPts");
+    expect(screen.queryByTitle("Projected points")).toBeNull();
   });
 
   it("keeps the team abbreviation off the points row so a finished GW fits a 58px card", () => {
-    // GW6 on a phone: "BRE 1 · 3.01" in one flex row overflowed the card and
-    // the five midfielders' labels ran into each other.
     renderCard({ team: "BRE", livePoints: 1, points: 3.01 });
-    const row = screen.getByTitle("Projected points").parentElement!;
-    expect(row.textContent).not.toContain("BRE");
+    expect(number()).not.toContain("BRE");
     expect(screen.getByText("BRE")).toBeTruthy();
   });
 
   it("hides a real score that belongs to a different gameweek", () => {
-    // Planning a future GW renders the substituted latest squad. Painting its
-    // points under a "GW3" heading claims a score that does not exist yet —
-    // the caller suppresses livePoints, and the projection shows instead.
+    // The caller suppresses livePoints when planning a future GW; the projection shows.
     renderCard({ livePoints: undefined, points: 4.2 });
     expect(screen.queryByTitle("Final points")).toBeNull();
     expect(screen.queryByTitle("Live points")).toBeNull();
-    expect(screen.getByText("4.2")).toBeTruthy();
+    expect(number()).toBe("4.2 xPts");
   });
 
   it("renders a dash when neither a score nor a projection is available", () => {
     renderCard({ points: Number.NaN });
-    expect(screen.getByText("—")).toBeTruthy();
-  });
-
-  it("does not render a stray separator when only an actual score exists", () => {
-    renderCard({ points: Number.NaN, livePoints: 4 });
-    expect(screen.queryByTitle("Projected points")).toBeNull();
-    expect(screen.getByTitle("Final points").textContent).toBe("4");
+    expect(number()).toBe("—");
   });
 
   it("shows a zero score rather than treating it as missing", () => {
     renderCard({ livePoints: 0, isLiveGw: true });
-    expect(screen.getByTitle("Live points").textContent).toBe("0");
+    expect(screen.getByTitle("Live points").textContent).toBe("0 pts");
   });
 });
 
@@ -145,5 +143,12 @@ describe("fixture line height", () => {
     const without = screen.getByTestId("fixture-slot");
     expect(without.className).toMatch(/\bh-4\b/);
     expect(without.textContent).toBe("MCI");
+  });
+});
+
+describe("singular point", () => {
+  it("says 1 pt, not 1 pts", () => {
+    renderCard({ livePoints: 1, isLiveGw: false });
+    expect(screen.getByTestId("card-number").textContent).toBe("1 pt");
   });
 });

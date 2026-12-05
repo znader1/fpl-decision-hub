@@ -81,11 +81,12 @@ import { PitchVisualization } from "@/components/PitchVisualization";
 import { RecommendationsPanel } from "@/components/RecommendationsPanel";
 import { ChipNudgeCard } from "@/components/ChipNudgeCard";
 import { OptimizeSquadDialog } from "@/components/OptimizeSquadDialog";
-import { Navbar } from "@/components/layout/Navbar";
+import { Navbar, type NavStat } from "@/components/layout/Navbar";
 import { QueryErrorCard } from "@/components/QueryErrorCard";
 import { isLatestSquad, resolveGwGateState } from "@/lib/gwGate";
 import { Button } from "@/components/ui/button";
-import { Zap } from "lucide-react";
+import { Loader2, MoreHorizontal, Zap } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { parseEntryIdInput, getInitialEntryId } from "@/lib/entryId";
 import { checkEntryIdentity, rolloverMessage } from "@/lib/entryIdentity";
 import { useProfile } from "@/hooks/useProfile";
@@ -1160,17 +1161,10 @@ const Index = () => {
     activeRecommendation?.squad_with_transfers?.projected_percentile ??
     activeRecommendation?.projected_percentile ??
     undefined;
-  const navbarStats =
-    typeof bank === "number" || typeof freeTransfers === "number" ? (
-      <>
-        {typeof bank === "number" && (
-          <span className="whitespace-nowrap">Bank <b className="font-semibold text-foreground">£{bank.toFixed(1)}m</b></span>
-        )}
-        {typeof freeTransfers === "number" && (
-          <span className="whitespace-nowrap">FT <b className="font-semibold text-foreground">{freeTransfers}</b></span>
-        )}
-      </>
-    ) : undefined;
+  const navbarStats: NavStat[] = [
+    ...(typeof bank === "number" ? [{ label: "Bank", value: `£${bank.toFixed(1)}m` }] : []),
+    ...(typeof freeTransfers === "number" ? [{ label: "Free transfers", value: String(freeTransfers) }] : []),
+  ];
 
   const handleEntryIdSubmit = async (raw: string): Promise<string | null> => {
     const id = parseEntryIdInput(raw);
@@ -1199,7 +1193,7 @@ const Index = () => {
   return (
     <GwPlanValueProvider value={planStore}>
     <div className="flex flex-col h-screen bg-background">
-      <Navbar extras={navbarStats} planStatus={plan ? { changes: planChanges, locked: plan.locked } : undefined} />
+      <Navbar stats={navbarStats} planStatus={plan ? { changes: planChanges, locked: plan.locked } : undefined} />
       {entryId > 0 && gwGateState === "ready" && (
         <div className="fixed inset-x-0 top-14 z-40 border-b border-border bg-background/95 backdrop-blur lg:hidden">
           <StepChips decisions={weekDecisions} step={step} onSelect={goStep} />
@@ -1468,23 +1462,34 @@ const Index = () => {
                   onApplied={handleOptimizeApplied}
                 />
               )}
-              {/* Desktop: the flow's own action lives here (Start / Continue /
-                  review), so the squad step needs no bottom bar and the pitch
-                  gets the height back. Re-running ZN Pick stays in the rail's
-                  Parameters form. Without a plan yet, this is the recommend button. */}
+              {/* Desktop: one main button, the flow's own action (Start /
+                  Continue / review). Re-running ZN Pick sits behind the "more"
+                  menu beside it, so the bar never shows two big buttons. */}
               {plan && entryId > 0 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="hidden lg:inline-flex"
-                  onClick={rerunPick}
-                  disabled={!canRecommend || recommendationMutation.isPending}
-                  title={`Re-run ZN Pick for GW${deadlineGw ?? planGw}`}
-                  aria-label="Re-run ZN Pick"
-                >
-                  <Zap className="h-3.5 w-3.5" />
-                  {recommendationMutation.isPending ? "Working…" : "Re-run ZN Pick"}
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="hidden h-8 w-8 lg:inline-flex"
+                      aria-label="More actions"
+                      title="More actions"
+                      data-testid="gw-bar-more"
+                    >
+                      {recommendationMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={rerunPick}
+                      disabled={!canRecommend || recommendationMutation.isPending}
+                      className="gap-2"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      {recommendationMutation.isPending ? "ZN Pick is working…" : `Re-run ZN Pick for GW${deadlineGw ?? planGw}`}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
               {plan && entryId > 0 ? (
                 <Button

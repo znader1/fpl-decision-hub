@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { readPrioritizeInjured, znPickKey } from "@/lib/znPickCache";
-import { CalendarCheck, CalendarRange, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { CalendarCheck, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -431,18 +431,16 @@ const Fixtures = () => {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navbar extras={toggle} />
+      <Navbar />
       <div className="mx-auto max-w-[1280px] px-4 pt-20 pb-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
-              <CalendarRange className="h-6 w-6 text-primary" />
-              Fixture Planner
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+          {/* No page title: the lit "Planner" tab already names the page, and a
+              title over a paragraph was two headings before any content. */}
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">
               {onWildcard
-                ? `Your saved wildcard squad over the next ${GRID_GWS} gameweeks.`
-                : `Your 15 over the next ${GRID_GWS} gameweeks — xPts per fixture, chip weeks and the weakest links to fix. Press Swap on anyone to try another player.`}
+                ? `Your saved wildcard squad, next ${GRID_GWS} gameweeks.`
+                : `Your 15, next ${GRID_GWS} gameweeks. Press Swap to try another player.`}
             </p>
             {wildcardSquad && (
               <button
@@ -454,7 +452,7 @@ const Fixtures = () => {
               </button>
             )}
           </div>
-          <div className="lg:hidden">{toggle}</div>
+          {toggle}
         </div>
 
         {!hasEntry ? (

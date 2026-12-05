@@ -1,19 +1,14 @@
 import { useState } from "react";
 import {
-  Lightbulb,
   ArrowRightLeft,
-  Star,
-  ShieldAlert,
   Sparkles,
   TrendingUp,
-  Users,
   CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TransferPlanner } from "./TransferPlanner";
 import { DecisionCard, fmtGain, gwRange } from "./DecisionCard";
-import { HotTargets } from "./HotTargets";
 import { JerseyIcon } from "./JerseyIcon";
 import { ExplanationPanel } from "./ExplanationPanel";
 import { AiAdvisorPanel } from "./AiAdvisorPanel";
@@ -54,7 +49,7 @@ export interface PlanSummary {
   formation: number[];
 }
 
-type Tab = "summary" | "transfers" | "watchlist" | "chips";
+type Tab = "summary" | "transfers" | "chips";
 
 /* ── helpers ──────────────────────────────────────────────────────────────── */
 const findPlayer = (team: FplSquad, id: number) =>
@@ -171,11 +166,16 @@ function SummaryTab({
   const formation = ps ? ps.formation : recommendation.formation;
   const delta = ps ? fmtDelta(ps.delta) : fmtDelta(recommendation.transfer_impact?.delta_projected_points_with_captain);
   const withTransfers = fmt1(recommendation.transfer_impact?.with_transfers_projected_points_with_captain);
+  const scoringGuide =
+    recommendation.scoring_guide?.headline || (recommendation.scoring_guide?.bullets?.length ?? 0) > 0
+      ? recommendation.scoring_guide
+      : null;
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Projected xPts hero */}
-      <div className="rounded-xl border border-primary/30 bg-primary/[0.08] p-4 flex items-center justify-between">
+      {/* Projected xPts hero. Phones only: on desktop the left rail already
+          shows the same projected total (2026-12). */}
+      <div className="rounded-xl border border-primary/30 bg-primary/[0.08] p-4 flex items-center justify-between lg:hidden">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-primary/70 mb-0.5">{ps ? "Your plan · projected xPts" : "Projected xPts"}</p>
           <p className="text-4xl font-black text-primary leading-none">
@@ -219,67 +219,77 @@ function SummaryTab({
         </div>
       </div>
 
-      {/* Formation + Chip + Horizon */}
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard label="Formation" value={formation.join("-")} />
-        <StatCard
-          label="Horizon"
-          value={`${horizonGws ?? recommendation.horizon_gws}GW`}
-        />
-        {chip ? (
-          <div className="rounded-xl border border-accent/30 bg-accent/[0.08] p-3 flex flex-col gap-0.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent/70">Chip</p>
-            <p className="text-sm font-black text-accent leading-tight">{chip}</p>
+      {/* Formation and chip on one line; horizon and bank moved out (the
+          Parameters and the account menu carry them). */}
+      <p className="text-xs text-muted-foreground" data-testid="summary-line">
+        Formation <b className="font-semibold text-foreground">{formation.join("-")}</b>
+        {" · "}Chip <b className="font-semibold text-foreground">{chip ?? "None"}</b>
+      </p>
+
+      <SquadFlags recommendation={recommendation} />
+      {/* The working behind it, folded away: decision first, details on tap. */}
+      {((recommendation.chip_strategy?.stack_odds?.length ?? 0) > 0 || recommendation.chip_strategy?.explanation || scoringGuide) && (
+        <details className="rounded-xl border border-border bg-card px-3 py-2.5 text-xs">
+          <summary className="cursor-pointer font-semibold text-foreground">More detail</summary>
+          <div className="mt-2 space-y-2 leading-relaxed text-muted-foreground">
+            {recommendation.chip_strategy?.explanation && <p>{recommendation.chip_strategy.explanation}</p>}
+            {recommendation.chip_strategy?.stack_odds?.map((s) => (
+              <p key={s.team}>
+                <b className="text-foreground">Stack odds:</b> {s.n}× {s.team_short ?? s.team} ({s.players.join(", ")}):{" "}
+                <b className="text-foreground">{Math.round(s.p_all_return * 100)}%</b> all return ·{" "}
+                <b className="text-foreground">{Math.round(s.p_all_blank * 100)}%</b> all blank
+              </p>
+            ))}
+            {scoringGuide && (
+              <div>
+                {scoringGuide.headline && <p className="font-semibold text-foreground">{scoringGuide.headline}</p>}
+                {scoringGuide.bullets?.map((b, i) => <p key={i}>• {b}</p>)}
+              </div>
+            )}
           </div>
-        ) : (
-          <StatCard label="Chip" value="None" />
-        )}
-      </div>
-
-      {/* Budget ITB */}
-      {typeof recommendation.chip_strategy?.remaining_budget_m === "number" && (
-        <StatCard
-          label="In the Bank"
-          value={`£${fmt1(recommendation.chip_strategy.remaining_budget_m)}m`}
-        />
+        </details>
       )}
 
-      {/* Stack odds: correlation warning a mean-xPts sum can't show */}
-      {(recommendation.chip_strategy?.stack_odds?.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2.5 text-xs leading-relaxed space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            Stack odds
-          </p>
-          {recommendation.chip_strategy!.stack_odds!.map((s) => (
-            <p key={s.team} className="text-muted-foreground">
-              {s.n}× {s.team_short ?? s.team} ({s.players.join(", ")}):{" "}
-              <span className="font-semibold text-foreground">
-                {Math.round(s.p_all_return * 100)}%
-              </span>{" "}
-              all return ·{" "}
-              <span className="font-semibold text-foreground">
-                {Math.round(s.p_all_blank * 100)}%
-              </span>{" "}
-              all blank
-            </p>
-          ))}
+      {/* AI Advisor, folded: a question box is a detail, not the answer. */}
+      <details className="rounded-xl border border-border bg-card px-3 py-2.5 text-xs" data-testid="ai-advisor-details">
+        <summary className="cursor-pointer font-semibold text-foreground">Ask the ZN AI advisor</summary>
+        <div className="mt-2">
+          <AiAdvisorPanel
+            entryId={entryId}
+            currentGw={currentGw}
+            chipsRemaining={chipsRemaining}
+            bare
+          />
         </div>
-      )}
-
-      {/* Chip explanation */}
-      {recommendation.chip_strategy?.explanation && (
-        <div className="rounded-xl border border-border bg-muted/10 px-3 py-2.5 text-xs text-muted-foreground leading-relaxed">
-          {recommendation.chip_strategy.explanation}
-        </div>
-      )}
-
-      {/* AI Advisor */}
-      <AiAdvisorPanel
-        entryId={entryId}
-        currentGw={currentGw}
-        chipsRemaining={chipsRemaining}
-      />
+      </details>
     </div>
+  );
+}
+
+/** The old Watchlist tab's flags, read-only, under the summary. Each carries its
+ *  severity as a word so colour is never the only signal. */
+function SquadFlags({ recommendation }: { recommendation: FplTeamRecommendation }) {
+  const insights = recommendation.squad_insights?.summary_points ?? [];
+  if (insights.length === 0) return null;
+  const word = (sev?: string) => (sev === "high" ? "Act" : sev === "medium" ? "Watch" : "Note");
+  return (
+    <ul className="flex flex-col gap-1.5" aria-label="Flags">
+      {insights.map((item, i) => (
+        <li
+          key={i}
+          className={`flex gap-2 rounded-lg border px-2.5 py-2 text-xs leading-relaxed ${
+            item.severity === "high"
+              ? "border-destructive/30 bg-destructive/[0.06]"
+              : item.severity === "medium"
+                ? "border-amber-500/30 bg-amber-500/[0.06]"
+                : "border-border"
+          }`}
+        >
+          <span className="shrink-0 font-bold text-foreground">{word(item.severity)}</span>
+          <span className="text-muted-foreground">{item.text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -481,129 +491,6 @@ export function HorizonTransferPlan({
   );
 }
 
-/* ── Watchlist tab ────────────────────────────────────────────────────────── */
-function WatchlistTab({
-  recommendation,
-  squad,
-  isRecommending,
-}: {
-  recommendation?: FplTeamRecommendation;
-  squad?: FplSquad;
-  isRecommending: boolean;
-}) {
-  if (isRecommending) {
-    return <EmptyState icon={ShieldAlert} text="Analysing your squad…" />;
-  }
-
-  if (!recommendation) {
-    return (
-      <EmptyState
-        icon={ShieldAlert}
-        text="Run a recommendation to see injury flags, DGW alerts, and captain tips."
-      />
-    );
-  }
-
-  const insights = recommendation.squad_insights?.summary_points ?? [];
-  const scoringBullets = recommendation.scoring_guide?.bullets ?? [];
-  const scoringHeadline = recommendation.scoring_guide?.headline;
-
-  // Captain tip
-  const captain = getSuggestedCaptain(recommendation);
-  const currentCaptain = squad?.starting_xi.find((p) => p.is_captain) ??
-    (squad ? findPlayer(squad, squad.captain_player_id) : undefined);
-  const captainSwitchNeeded = captain && currentCaptain && captain.player_id !== currentCaptain.player_id;
-
-  // First bench player
-  const bench1 = [...(recommendation.bench)].sort((a, b) => a.bench_order - b.bench_order)
-    .find((p) => p.pos !== "GKP");
-
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Quick tips */}
-      {(captain || bench1) && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Quick Actions</p>
-
-          {captain && (
-            <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                <Star className="h-4 w-4 text-primary" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-foreground">
-                  {captainSwitchNeeded ? `Switch captain → ${captain.web_name}` : `Captain: ${captain.web_name}`}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {captainSwitchNeeded && currentCaptain ? `from ${currentCaptain.web_name} · ` : ""}
-                  {fmt1(captain.xpts)} xPts
-                </p>
-              </div>
-              <Badge variant="outline" className="text-[11px] shrink-0">C</Badge>
-            </div>
-          )}
-
-          {bench1 && (
-            <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-muted/30 flex items-center justify-center shrink-0">
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-foreground">1st sub: {bench1.web_name}</p>
-                <p className="text-[11px] text-muted-foreground">{bench1.team_short} · {fmt1(bench1.xpts)} xPts</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Squad insights */}
-      {insights.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Flags & Alerts</p>
-          {insights.map((item, i) => {
-            const tone =
-              item.severity === "high"
-                ? "border-destructive/30 bg-destructive/[0.08] text-destructive"
-                : item.severity === "medium"
-                ? "border-amber-500/30 bg-amber-500/8 text-amber-400"
-                : "border-border bg-muted/10 text-muted-foreground";
-            return (
-              <div
-                key={i}
-                className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${tone}`}
-              >
-                {item.text}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Scoring guide */}
-      {(scoringHeadline || scoringBullets.length > 0) && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">How Scoring Works</p>
-          <div className="rounded-xl border border-accent/20 bg-accent/[0.06] p-3 flex flex-col gap-1.5">
-            {scoringHeadline && (
-              <p className="text-xs font-semibold text-foreground">{scoringHeadline}</p>
-            )}
-            {scoringBullets.map((b, i) => (
-              <p key={i} className="text-[11px] text-muted-foreground">• {b}</p>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {insights.length === 0 && !captain && !bench1 && scoringBullets.length === 0 && (
-        <EmptyState icon={Lightbulb} text="No flags or insights for this gameweek." />
-      )}
-
-      <HotTargets hotByPosition={recommendation.transfers?.hot_by_position} />
-    </div>
-  );
-}
-
 /** The panel explains; the plan steps decide. One button into the step. */
 function DecideInStep({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -643,24 +530,20 @@ export const RecommendationsPanel = ({
   const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
     { id: "summary", label: "This week", icon: TrendingUp },
     { id: "transfers", label: "Transfers", icon: ArrowRightLeft },
-    { id: "watchlist", label: "Watchlist", icon: ShieldAlert },
     { id: "chips", label: "Chips", icon: Sparkles },
   ];
 
   const moveCount = recommendation?.transfers?.moves?.length ?? 0;
 
-  // With nothing to show, this panel reserved 440px on a 1512px screen to
-  // display one sentence of placeholder text — squeezing the pitch for no
-  // return. Narrow it until it has real content; the tab bar stays so the
-  // panel doesn't vanish and reappear.
-  const hasContent =
-    Boolean(recommendation) || Boolean(isRecommending) || (activeTab === "chips" && Boolean(chipPlan));
+  // Read-only "Why" panel: it explains ZN Pick's answer, so until there is
+  // one (or one is on its way) it takes no room at all (2026-12).
+  if (!recommendation && !isRecommending) return null;
 
   return (
     <aside
-      className={`w-full shrink-0 bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col transition-[width] duration-200 ${
-        hasContent ? "lg:w-[340px]" : "lg:w-[248px] xl:w-[280px]"
-      }`}
+      aria-label="Why: ZN Pick's reasoning"
+      data-testid="why-panel"
+      className="w-full shrink-0 bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col lg:w-[340px]"
     >
       {/* Tab bar */}
       <div className="flex border-b border-border shrink-0">
@@ -724,13 +607,6 @@ export const RecommendationsPanel = ({
             isApplyingTransfer={isApplyingTransfer}
             onResetAppliedTransfers={onResetAppliedTransfers}
             onApplyTransferAtIndex={onApplyTransferAtIndex}
-          />
-        )}
-        {activeTab === "watchlist" && (
-          <WatchlistTab
-            recommendation={recommendation}
-            squad={squad}
-            isRecommending={isRecommending}
           />
         )}
         {activeTab === "chips" && (

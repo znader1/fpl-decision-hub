@@ -67,10 +67,10 @@ describe("StepChips scroll", () => {
 });
 
 describe("StepHeader", () => {
-  it("renders the eyebrow, title and sub, plus the saved banner when locked", () => {
+  it("renders the title and sub with no eyebrow over them, plus the saved banner when locked", () => {
     const { rerender } = render(<StepHeader copy={{ eyebrow: "Overview", title: "Your GW29 squad", sub: "Work through…" }} savedBanner={false} />);
     expect(screen.getByRole("heading", { name: "Your GW29 squad" })).toBeTruthy();
-    expect(screen.getByText("Overview")).toBeTruthy();
+    expect(screen.queryByText("Overview")).toBeNull();
     expect(screen.queryByText(/Plan saved/)).toBeNull();
     rerender(<StepHeader copy={{ eyebrow: "Overview", title: "Your GW29 squad", sub: "Work through…" }} savedBanner />);
     expect(screen.getByText("Plan saved. Any edit reopens it until the deadline.")).toBeTruthy();

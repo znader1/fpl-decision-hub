@@ -86,7 +86,7 @@ describe("ChipNudgeCard — wildcard verdict", () => {
     expect(
       screen.getByText("Play your wildcard this week · about +14 pts over GW9–13 vs your planned transfers"),
     ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "See the squad" }).getAttribute("href")).toBe("/app/wildcard");
+    expect(screen.getByRole("link", { name: "See the squad" }).getAttribute("href")).toBe("/app/squad-builder");
   });
 
   it("the wildcard link never applies the chip", () => {

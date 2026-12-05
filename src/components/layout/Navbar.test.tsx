@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Navbar } from "./Navbar";
+import { Navbar, activeTabFor } from "./Navbar";
 
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "u1" }, signOut: vi.fn() }),
@@ -14,22 +14,25 @@ vi.mock("./DeadlineCountdown", () => ({
 
 afterEach(cleanup);
 
-const renderAt = (path: string, extras?: React.ReactNode, planStatus?: { changes: number; locked: boolean }) => {
+const renderAt = (path: string, stats?: { label: string; value: string }[], planStatus?: { changes: number; locked: boolean }) => {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <Navbar extras={extras} planStatus={planStatus} />
+        <Navbar stats={stats} planStatus={planStatus} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 };
 
 describe("Navbar on app routes", () => {
-  it("shows the deadline pill and the extras slot", () => {
-    renderAt("/app", <span>Bank £1.4m</span>);
+  it("keeps the bar to tabs, plan status and deadline: Bank and Sign out sit in the menu", () => {
+    renderAt("/app", [{ label: "Bank", value: "£1.4m" }]);
     expect(screen.getByTestId("deadline-pill")).toBeTruthy();
-    expect(screen.getByText("Bank £1.4m")).toBeTruthy();
+    // Closed menu: neither Bank nor Sign out shows in the bar itself.
+    expect(screen.queryByText("£1.4m")).toBeNull();
+    expect(screen.queryByText("Sign out")).toBeNull();
+    expect(screen.getByTestId("account-menu").getAttribute("aria-label")).toBe("Open menu");
   });
 
   it("keeps the active tab visible and marks it", () => {
@@ -42,10 +45,16 @@ describe("Navbar on app routes", () => {
 });
 
 describe("Navbar tab strip", () => {
-  it("keeps the secondary Draft squad tab off the strip below lg", () => {
+  it("has four tabs, with one Squad builder in place of Draft squad and Wildcard", () => {
     renderAt("/app");
-    const draft = screen.getByTestId("app-tabs").querySelector('a[href="/app/squad-picker"]');
-    expect(draft?.className).toContain("hidden lg:inline-flex");
+    const labels = [...screen.getByTestId("app-tabs").querySelectorAll("a")].map((a) => a.textContent);
+    expect(labels).toEqual(["Squad", "Planner", "League", "Squad builder"]);
+  });
+
+  it("lights Squad builder on the old wildcard and draft addresses", () => {
+    expect(activeTabFor("/app/wildcard")).toBe("/app/squad-builder");
+    expect(activeTabFor("/app/squad-picker")).toBe("/app/squad-builder");
+    expect(activeTabFor("/app/plan/captain")).toBe("/app");
   });
 });
 
