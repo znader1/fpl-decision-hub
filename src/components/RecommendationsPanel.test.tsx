@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { HorizonTransferPlan, RecommendationsPanel } from "./RecommendationsPanel";
+import type { AdvisorRow } from "@/lib/znAdvisor";
 import { SAMPLE_TEAM_RECOMMENDATION, type FplTeamRecommendation, type FplTransferPlanHorizon } from "@/lib/fplAssistantApi";
 
 afterEach(cleanup);
@@ -327,6 +328,39 @@ describe("Summary tab with a GW plan", () => {
     expect(screen.getByText("PlanVice")).toBeTruthy();
     expect(screen.getByText("4-4-2")).toBeTruthy();
     expect(screen.getByText(/vs\. your squad with no changes/)).toBeTruthy();
+  });
+});
+
+describe("ZN advisor on This week (2026-12-05)", () => {
+  const advisor: AdvisorRow[] = [
+    { key: "transfers", label: "Transfers", step: "transfers", advice: "Haaland → Solanke", detail: "+2.4 pts over GW29–31 · free transfer", why: "Solanke faces WHU (H).", status: "in-plan", statusText: "In your plan" },
+    { key: "captain", label: "Captain", step: "captain", advice: "Salah (LIV)", status: "differs", statusText: "Your plan: Palmer" },
+    { key: "chip", label: "Chip", step: "chip", advice: "Save your chips", status: "open", statusText: "Not decided yet" },
+  ];
+  const planSummary = {
+    projected: 59.5,
+    captain: { name: "Palmer", team: "CHE", xpts: 6.1 },
+    vice: { name: "PlanVice", team: "CHE" },
+    chip: null,
+    formation: [4, 4, 2],
+  };
+
+  it("leads with ZN Pick's three calls, each with a status word and a link to its step", () => {
+    const onOpenStep = vi.fn();
+    render(<RecommendationsPanel recommendation={SAMPLE_TEAM_RECOMMENDATION} planSummary={planSummary} advisor={advisor} onOpenStep={onOpenStep} />);
+    const card = screen.getByTestId("zn-advisor");
+    expect(within(card).getByText("Haaland → Solanke")).toBeTruthy();
+    expect(within(card).getByText("In your plan")).toBeTruthy();
+    expect(within(card).getByText("Your plan: Palmer")).toBeTruthy();
+    expect(screen.getByTestId("zn-advisor-summary").textContent).toBe("1 of 3 in your plan");
+    // The reason is behind "Why", not in the open.
+    expect(within(card).getByText("Why").closest("details")?.open).toBe(false);
+    fireEvent.click(within(screen.getByTestId("zn-advisor-captain")).getByRole("button", { name: /captain step/i }));
+    expect(onOpenStep).toHaveBeenCalledWith("captain");
+    // The captain/vice tiles and the old AI chat box are gone; the vice is on the summary line.
+    expect(screen.queryByTestId("ai-advisor-details")).toBeNull();
+    expect(screen.queryByText(/why these picks/i)).toBeNull();
+    expect(screen.getByTestId("summary-line").textContent).toMatch(/Vice PlanVice/);
   });
 });
 

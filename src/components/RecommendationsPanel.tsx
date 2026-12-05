@@ -10,8 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { TransferPlanner } from "./TransferPlanner";
 import { DecisionCard, fmtGain, gwRange } from "./DecisionCard";
 import { JerseyIcon } from "./JerseyIcon";
-import { ExplanationPanel } from "./ExplanationPanel";
-import { AiAdvisorPanel } from "./AiAdvisorPanel";
+import { ZnAdvisor } from "./ZnAdvisor";
+import type { AdvisorRow } from "@/lib/znAdvisor";
 import { ChipRoadmapPanel } from "./ChipRoadmapPanel";
 import { CHIP_LABELS, type ChipName, type ChipPlanResponse, type FplSquad, type FplTeamRecommendation, type FplTransferMove, type FplTransferPlanHorizon } from "@/lib/fplAssistantApi";
 
@@ -24,9 +24,6 @@ interface RecommendationsPanelProps {
   isApplyingTransfer?: boolean;
   onResetAppliedTransfers?: () => void;
   onApplyTransferAtIndex?: (index: number) => void;
-  entryId?: number;
-  currentGw?: number;
-  chipsRemaining?: string[];
   chipPlan?: ChipPlanResponse | null;
   isChipPlanLoading?: boolean;
   isChipPlanError?: boolean;
@@ -36,7 +33,10 @@ interface RecommendationsPanelProps {
   /** When set, the Transfers and Chips tabs explain and link to the plan step
    *  instead of deciding here: the plan flow is the one place to decide
    *  (2026-12 simplification). */
-  onOpenStep?: (step: "transfers" | "chip") => void;
+  onOpenStep?: (step: "transfers" | "captain" | "chip") => void;
+  /** ZN Pick's three calls against the plan (buildZnAdvisor): the "ZN Pick says"
+   *  card that leads This week. Built from the same answer as the plan steps. */
+  advisor?: AdvisorRow[] | null;
 }
 
 export interface PlanSummary {
@@ -120,18 +120,16 @@ function SummaryTab({
   squad,
   horizonGws,
   isRecommending,
-  entryId,
-  currentGw,
-  chipsRemaining,
+  advisor,
+  onOpenStep,
 }: {
   planSummary?: PlanSummary | null;
   recommendation?: FplTeamRecommendation;
   squad?: FplSquad;
   horizonGws?: number;
   isRecommending: boolean;
-  entryId?: number;
-  currentGw?: number;
-  chipsRemaining?: string[];
+  advisor?: AdvisorRow[] | null;
+  onOpenStep?: (step: "transfers" | "captain" | "chip") => void;
 }) {
   if (isRecommending) {
     return (
@@ -171,8 +169,12 @@ function SummaryTab({
       ? recommendation.scoring_guide
       : null;
 
+  const hasAdvisor = Boolean(advisor?.length);
   return (
     <div className="flex flex-col gap-3">
+      {/* Decision first: ZN Pick's three calls, each against the plan. */}
+      {hasAdvisor && <ZnAdvisor rows={advisor!} onOpenStep={onOpenStep} />}
+
       {/* Projected xPts hero. Phones only: on desktop the left rail already
           shows the same projected total (2026-12). */}
       <div className="rounded-xl border border-primary/30 bg-primary/[0.08] p-4 flex items-center justify-between lg:hidden">
@@ -198,7 +200,8 @@ function SummaryTab({
         <TrendingUp className="h-8 w-8 text-primary/30" />
       </div>
 
-      {/* Captain + Vice */}
+      {/* Captain + Vice: the advisor names the captain when there is one. */}
+      {!hasAdvisor && (
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-2">
           <div className="relative shrink-0">
@@ -219,11 +222,18 @@ function SummaryTab({
         </div>
       </div>
 
+      )}
+
       {/* Formation and chip on one line; horizon and bank moved out (the
-          Parameters and the account menu carry them). */}
+          Parameters and the account menu carry them). With the advisor, the chip
+          is its row and the line names the plan's vice instead. */}
       <p className="text-xs text-muted-foreground" data-testid="summary-line">
         Formation <b className="font-semibold text-foreground">{formation.join("-")}</b>
-        {" · "}Chip <b className="font-semibold text-foreground">{chip ?? "None"}</b>
+        {hasAdvisor ? (
+          <>{" · "}Vice <b className="font-semibold text-foreground">{viceName}</b></>
+        ) : (
+          <>{" · "}Chip <b className="font-semibold text-foreground">{chip ?? "None"}</b></>
+        )}
       </p>
 
       <SquadFlags recommendation={recommendation} />
@@ -250,18 +260,6 @@ function SummaryTab({
         </details>
       )}
 
-      {/* AI Advisor, folded: a question box is a detail, not the answer. */}
-      <details className="rounded-xl border border-border bg-card px-3 py-2.5 text-xs" data-testid="ai-advisor-details">
-        <summary className="cursor-pointer font-semibold text-foreground">Ask the ZN AI advisor</summary>
-        <div className="mt-2">
-          <AiAdvisorPanel
-            entryId={entryId}
-            currentGw={currentGw}
-            chipsRemaining={chipsRemaining}
-            bare
-          />
-        </div>
-      </details>
     </div>
   );
 }
@@ -516,14 +514,12 @@ export const RecommendationsPanel = ({
   isApplyingTransfer = false,
   onResetAppliedTransfers,
   onApplyTransferAtIndex,
-  entryId,
-  currentGw,
-  chipsRemaining,
   chipPlan,
   isChipPlanLoading = false,
   isChipPlanError = false,
   planSummary = null,
   onOpenStep,
+  advisor = null,
 }: RecommendationsPanelProps) => {
   const [activeTab, setActiveTab] = useState<Tab>("summary");
 
@@ -588,9 +584,8 @@ export const RecommendationsPanel = ({
             squad={squad}
             horizonGws={horizonGws}
             isRecommending={isRecommending}
-            entryId={entryId}
-            currentGw={currentGw}
-            chipsRemaining={chipsRemaining}
+            advisor={advisor}
+            onOpenStep={onOpenStep}
           />
         )}
         {activeTab === "transfers" && onOpenStep && (
@@ -616,7 +611,6 @@ export const RecommendationsPanel = ({
             isError={isChipPlanError}
           />
         )}
-        <ExplanationPanel recommendation={recommendation} />
       </div>
     </aside>
   );

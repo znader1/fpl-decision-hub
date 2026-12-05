@@ -61,6 +61,7 @@ import {
   transferOptions,
 } from "@/lib/planFlow";
 import { buildCaptainLab, withZnCaptain, type CaptainGoal } from "@/lib/captainLab";
+import { buildZnAdvisor } from "@/lib/znAdvisor";
 import { readHandoff, readStoredPreset, takeHandoffRequest } from "@/lib/wildcardDrafts";
 import { znPickKey, znPickKeyFor } from "@/lib/znPickCache";
 import { bankMFromEntryHistory } from "@/lib/entryBank";
@@ -710,6 +711,24 @@ const Index = () => {
       currentCaptainId: basePlan?.cap ?? null,
     });
   }, [planRec, resolvedPlan, playerLookup, captainGoal, basePlan?.cap]);
+  // The "ZN Pick says" card on the squad step: the same answer, captain lab and
+  // chip cards the steps read, so it never names a different move (2026-12-05).
+  const znAdvisor = useMemo(
+    () =>
+      plan
+        ? buildZnAdvisor({
+            plan,
+            planMoves,
+            transferOpts,
+            captainLab,
+            planCaptainId: resolvedPlan?.cap ?? null,
+            nameOf: (id) => playerLookup[id]?.web_name,
+            chipOpts,
+            pending: recommendationMutation.isPending,
+          })
+        : null,
+    [plan, planMoves, transferOpts, captainLab, resolvedPlan?.cap, playerLookup, chipOpts, recommendationMutation.isPending],
+  );
   const planWarnings = resolvedPlan ? reviewWarnings(resolvedPlan) : [];
   const captainNoticeList = useMemo(
     () => (plan && resolvedPlan ? captainNotices({ plan, resolved: resolvedPlan, lookup: playerLookup, chipPlan: chipPlanQuery.data }) : []),
@@ -1535,8 +1554,7 @@ const Index = () => {
         isApplyingTransfer={recommendationMutation.isPending}
         // No Apply/Undo here: the Transfers step is the one place to decide.
         onOpenStep={goStep}
-        entryId={entryId}
-        currentGw={selectedGW ?? undefined}
+        advisor={znAdvisor}
         chipPlan={chipPlanQuery.data ?? null}
         isChipPlanLoading={chipPlanQuery.isLoading}
         isChipPlanError={chipPlanQuery.isError}
