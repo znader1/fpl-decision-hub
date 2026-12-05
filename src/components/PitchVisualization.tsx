@@ -296,7 +296,9 @@ export const PitchVisualization = ({
     // being a direct flex-row child — without it, the default flex min-height:auto
     // would let content push past the available height instead of scrolling.
     <div className="flex-1 min-w-0 lg:min-h-0 p-2 sm:p-4 lg:overflow-y-auto">
-      <div className="w-full max-w-3xl mx-auto xl:max-w-4xl">
+      {/* One width for the GW bar, the pitch and the bench, so they line up
+          and centre together; wider on xl where the Why panel is often hidden. */}
+      <div className="w-full max-w-3xl mx-auto xl:max-w-[920px]">
 
         {/* Squad / ZN Pick toggle. Rendered inside the gameweek bar rather than
             above it: two stacked control strips cost ~60px of vertical space,
@@ -372,7 +374,7 @@ export const PitchVisualization = ({
             monitor it left the pitch stranded at 600px with dead space around
             it. The clamp keeps it playable at both ends. */}
         <div
-          className="relative mx-auto w-full max-w-[700px] rounded-2xl overflow-hidden
+          className="relative mx-auto w-full rounded-2xl overflow-hidden
                      px-2 py-3 sm:px-3 sm:py-4
                      min-h-[clamp(420px,56vh,680px)] flex flex-col justify-between gap-2"
           style={{
@@ -513,7 +515,7 @@ export const PitchVisualization = ({
 
         {/* Bench */}
         {hasTeam && !hideBench && (
-          <div className="mx-auto mt-3 w-full max-w-[700px] px-3 py-2 rounded-xl bg-card border border-border">
+          <div className="mx-auto mt-3 w-full px-3 py-2 rounded-xl bg-card border border-border">
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-[.08em]">Bench</p>
               {isLoading && <p className="text-[10px] text-muted-foreground">Updating…</p>}
