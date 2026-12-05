@@ -712,9 +712,63 @@ export interface ZnLineup {
   /** Starters ZN Pick brings in / leaves out, against the plan's eleven. */
   starts: number[];
   drops: number[];
-  /** This-GW xPts the eleven gains (before the captain). */
+  /** This-GW xPts the eleven gains (before the captain). Can be below zero
+   *  when the change exists to stop own players facing each other. */
   gain: number;
+  /** Own GK/DEF ↔ attacker pairs that face each other in the plan's eleven
+   *  but not in ZN Pick's, and the ones still left in ZN Pick's. */
+  avoids: LineupClash[];
+  clashes: LineupClash[];
 }
+
+// ---- head-to-head hedge ------------------------------------------------------
+
+/** An own keeper/defender and an own attacker whose teams play each other this
+ *  week: the attacker scoring costs the defender his clean sheet. */
+export interface LineupClash {
+  defender: number;
+  attacker: number;
+}
+
+/** xPts one clash costs when ZN Pick chooses between elevens. Mirrors the
+ *  backend's LINEUP_H2H_CONFLICT_PENALTY (soft: chosen by the owner 2026-12-05,
+ *  a close alternative wins, a clearly better player still starts). */
+export const LINEUP_CLASH_PENALTY = 0.75;
+
+/** Opponent team shorts in a `next_fixtures` label ("H-MCI(D3)", or a double). */
+export const fixtureOpponents = (label?: string | null): string[] =>
+  typeof label === "string" ? [...label.matchAll(/\b[HA]-([A-Z]{2,4})/g)].map((m) => m[1]) : [];
+
+const DEFENSIVE: FplPosition[] = ["GKP", "DEF"];
+
+/** The own GK/DEF ↔ MID/FWD pairs in an eleven whose teams meet this week. */
+export function lineupClashes(xi: number[], lookup: PlayerLookup): LineupClash[] {
+  const out: LineupClash[] = [];
+  const meets = (a: FplTeamRecommendationPlayer, b: FplTeamRecommendationPlayer) =>
+    (!!b.team_short && fixtureOpponents(a.next_fixtures).includes(b.team_short)) ||
+    (!!a.team_short && fixtureOpponents(b.next_fixtures).includes(a.team_short));
+  for (const d of xi) {
+    const dp = lookup[d];
+    if (!dp || !DEFENSIVE.includes(dp.pos)) continue;
+    for (const a of xi) {
+      const ap = lookup[a];
+      if (!ap || DEFENSIVE.includes(ap.pos)) continue;
+      if (meets(dp, ap)) out.push({ defender: d, attacker: a });
+    }
+  }
+  return out;
+}
+
+const combos = <T,>(items: T[], k: number): T[][] => {
+  if (k === 0) return [[]];
+  const out: T[][] = [];
+  items.forEach((x, i) => {
+    for (const rest of combos(items.slice(i + 1), k - 1)) out.push([x, ...rest]);
+  });
+  return out;
+};
+
+const FORMATIONS: [number, number, number][] = [[3, 4, 3], [3, 5, 2], [4, 3, 3], [4, 4, 2], [4, 5, 1], [5, 3, 2], [5, 4, 1]];
 
 const sameSet = (a: number[], b: number[]) => a.length === b.length && idSet(a) === idSet(b);
 const ELEVEN_MIN: Record<Exclude<FplPosition, "GKP">, number> = { DEF: 3, MID: 2, FWD: 1 };
@@ -754,18 +808,43 @@ export function znLineup(r: ResolvedPlan, lookup: PlayerLookup, rec?: FplTeamRec
     picked.push(...out.filter((id) => !picked.includes(id)).sort(byXpts).slice(0, 11 - picked.length));
     if (picked.length !== 11) return null;
     xi = picked;
+    // Head-to-head hedge: every legal eleven from the fifteen (≤ 600 per
+    // formation), xPts less LINEUP_CLASH_PENALTY per clash. The plain pick
+    // above stands unless a hedged eleven scores strictly better.
+    const value = (ids: number[]) => ids.reduce((t, id) => t + xp(id), 0) - LINEUP_CLASH_PENALTY * lineupClashes(ids, lookup).length;
+    if (lineupClashes(xi, lookup).length > 0) {
+      let bestVal = value(xi);
+      const of = (p: FplPosition) => all.filter((id) => pos(id) === p);
+      for (const [d, m, f] of FORMATIONS) {
+        const [ds, ms, fs] = [combos(of("DEF"), d), combos(of("MID"), m), combos(of("FWD"), f)];
+        for (const g of gks) for (const a of ds) for (const b of ms) for (const c of fs) {
+          const ids = [g, ...a, ...b, ...c];
+          const v = value(ids);
+          if (v > bestVal + 1e-9) {
+            bestVal = v;
+            xi = ids;
+          }
+        }
+      }
+    }
   }
   if (sameSet(xi, r.xi)) return null;
   const starts = xi.filter((id) => !r.xi.includes(id));
   const drops = r.xi.filter((id) => !xi!.includes(id));
   const sum = (ids: number[]) => ids.reduce((t, id) => t + xp(id), 0);
   const gain = Math.round((sum(starts) - sum(drops)) * 100) / 100;
-  if (gain <= 0) return null;
+  const clashes = lineupClashes(xi, lookup);
+  const planClashes = lineupClashes(r.xi, lookup);
+  const key = (c: LineupClash) => `${c.defender}-${c.attacker}`;
+  const avoids = planClashes.filter((c) => !clashes.some((k) => key(k) === key(c)));
+  // A change is worth proposing when it gains xPts, or gives up less than the
+  // clashes it removes are worth.
+  if (gain + LINEUP_CLASH_PENALTY * (planClashes.length - clashes.length) <= 1e-9) return null;
   const rest = all.filter((id) => !xi!.includes(id));
   const bench = [...rest.filter((id) => pos(id) === "GKP"), ...rest.filter((id) => pos(id) !== "GKP").sort(byXpts)];
   const count = (p: FplPosition) => xi.filter((id) => pos(id) === p).length;
   const order = [...xi].sort((a, b) => ["GKP", "DEF", "MID", "FWD"].indexOf(pos(a)) - ["GKP", "DEF", "MID", "FWD"].indexOf(pos(b)));
-  return { xi: order, bench, formation: [count("DEF"), count("MID"), count("FWD")], starts, drops, gain };
+  return { xi: order, bench, formation: [count("DEF"), count("MID"), count("FWD")], starts, drops, gain, avoids, clashes };
 }
 
 /**

@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Lightbulb, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Lightbulb, Swords, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JerseyIcon } from "@/components/JerseyIcon";
-import type { PlayerLookup, ResolvedPlan, ZnLineup } from "@/lib/gwPlan";
+import type { LineupClash, PlayerLookup, ResolvedPlan, ZnLineup } from "@/lib/gwPlan";
 
 export interface BenchMessage {
   text: string;
@@ -23,6 +23,8 @@ interface BenchStepProps {
   /** ZN Pick's eleven when it differs from the plan's (null when they match). */
   znLineup?: ZnLineup | null;
   onUseZnLineup?: () => void;
+  /** Own GK/DEF ↔ attacker pairs in the plan's eleven that face each other. */
+  clashes?: LineupClash[];
 }
 
 const TONE: Record<BenchMessage["tone"], string> = {
@@ -34,8 +36,12 @@ const TONE: Record<BenchMessage["tone"], string> = {
 
 /** Step 3: bench rows (order badge, jersey, name · pos · xPts, ↑ ↓, Swap) plus the tip
  *  and the rule/outcome message. The pitch above it comes from Index. */
-export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMoveBench, autoSub, message, onApplySuggested, znLineup, onUseZnLineup }: BenchStepProps) {
+export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMoveBench, autoSub, message, onApplySuggested, znLineup, onUseZnLineup, clashes = [] }: BenchStepProps) {
   const name = (id: number) => lookup[id]?.web_name ?? `#${id}`;
+  const team = (id: number) => lookup[id]?.team_short ?? "?";
+  const pair = (c: LineupClash) => `${name(c.defender)} (${team(c.defender)}) faces your ${name(c.attacker)} (${team(c.attacker)})`;
+  const avoided = (c: LineupClash) => `${name(c.defender)} (${team(c.defender)}) no longer faces your ${name(c.attacker)} (${team(c.attacker)})`;
+  const gainText = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} xPts this week`;
   const current = (["DEF", "MID", "FWD"] as const).map((pos) => resolved.xi.filter((id) => lookup[id]?.pos === pos).length).join("-");
   return (
     <section aria-label="Bench order" className="flex flex-col gap-3 lg:sticky lg:top-0">
@@ -48,11 +54,23 @@ export function BenchStep({ resolved, lookup, swapSelection, onSwapSelect, onMov
             {znLineup.formation.join("-") !== current && <span className="normal-case tracking-normal text-muted-foreground">(yours: {current})</span>}
           </div>
           <p className="text-[13px] leading-snug text-foreground">
-            Start {znLineup.starts.map(name).join(", ")} instead of {znLineup.drops.map(name).join(", ")}: +{znLineup.gain.toFixed(1)} xPts this week.
+            Start {znLineup.starts.map(name).join(", ")} instead of {znLineup.drops.map(name).join(", ")}: {gainText(znLineup.gain)}
+            {znLineup.avoids.length > 0
+              ? `${znLineup.gain < 0 ? ", but" : ", and"} ${znLineup.avoids.map(avoided).join("; ")}.`
+              : "."}
           </p>
           <Button type="button" size="sm" className="h-9 self-start text-xs" onClick={onUseZnLineup}>
             Use ZN Pick's lineup
           </Button>
+        </div>
+      )}
+      {clashes.length > 0 && (
+        // Text names both players and both clubs; the icon and border only frame it.
+        <div data-testid="lineup-clashes" className="flex items-start gap-2.5 rounded-xl border border-warning/45 bg-warning/10 px-3.5 py-3">
+          <Swords className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <p className="text-xs leading-relaxed text-foreground">
+            <span className="font-semibold">Playing each other:</span> {clashes.map(pair).join("; ")}. A goal for one costs the other his clean sheet.
+          </p>
         </div>
       )}
       <div className="flex items-baseline justify-between gap-2">

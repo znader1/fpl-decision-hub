@@ -776,6 +776,40 @@ describe("Planner moves (Use in my plan)", () => {
   });
 });
 
+import { fixtureOpponents, lineupClashes } from "./gwPlan";
+
+describe("ZN Pick's lineup avoids own players facing each other", () => {
+  const seed = seedPlan(SQUAD);
+  // Defender 4 (BRE) faces forward 11 (MCI); bench defender 13 is 0.3 behind 4.
+  const lookup = (p4: number) => {
+    const out = { ...buildPlayerLookup(SQUAD, undefined) };
+    out[4] = { ...out[4], xpts: p4, team_short: "BRE", next_fixtures: "H-MCI(D3)" };
+    out[11] = { ...out[11], xpts: 4, team_short: "MCI", next_fixtures: "A-BRE(D3)" };
+    out[13] = { ...out[13], xpts: 2.7, team_short: "NEW", next_fixtures: "H-ARS(D4)" };
+    return out;
+  };
+
+  it("reads opponents from a single or double fixture label", () => {
+    expect(fixtureOpponents("H-MCI(D3)")).toEqual(["MCI"]);
+    expect(fixtureOpponents("H-MCI(D3), A-ARS(D4)")).toEqual(["MCI", "ARS"]);
+    expect(fixtureOpponents(undefined)).toEqual([]);
+  });
+  it("finds the pair in an eleven", () => {
+    expect(lineupClashes(seed.xi, lookup(3))).toEqual([{ defender: 4, attacker: 11 }]);
+  });
+  it("benches the clashing defender when the alternative is close (soft 0.75)", () => {
+    const zn = znLineup(resolvePlan(seed, []), lookup(3))!;
+    expect(zn.starts).toEqual([13]);
+    expect(zn.drops).toEqual([4]);
+    expect(zn.gain).toBe(-0.3);
+    expect(zn.avoids).toEqual([{ defender: 4, attacker: 11 }]);
+    expect(zn.clashes).toEqual([]);
+  });
+  it("still starts a clearly better player, and proposes nothing", () => {
+    expect(znLineup(resolvePlan(seed, []), lookup(4))).toBeNull();
+  });
+});
+
 import { lineupKey, znCaptainDefault, znLineupDefault } from "./gwPlan";
 
 describe("ZN Pick chosen by default (Captain and Bench steps)", () => {
