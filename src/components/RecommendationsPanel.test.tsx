@@ -332,6 +332,22 @@ describe("Summary tab with a GW plan", () => {
 });
 
 describe("ZN advisor on This week (2026-12-05)", () => {
+  it("badges the Transfers tab with ZN Pick's own move count, not the beam list", () => {
+    const rec = {
+      ...SAMPLE_TEAM_RECOMMENDATION,
+      transfers: { ...SAMPLE_TEAM_RECOMMENDATION.transfers, moves: [{}, {}, {}] },
+      transfer_plan_horizon: { verdict: "spend", verdict_detail: { action: "spend", moves: [{}] } },
+    } as unknown as FplTeamRecommendation;
+    render(<RecommendationsPanel recommendation={rec} />);
+    expect(screen.getByRole("button", { name: /^transfers/i }).textContent).toBe("Transfers1");
+  });
+
+  it("hides the flags when they are only notes", () => {
+    const rec = { ...SAMPLE_TEAM_RECOMMENDATION, squad_insights: { summary_points: [{ text: "No major squad warning flags detected.", severity: "low" }] } } as unknown as FplTeamRecommendation;
+    render(<RecommendationsPanel recommendation={rec} />);
+    expect(screen.queryByRole("list", { name: "Flags" })).toBeNull();
+  });
+
   const advisor: AdvisorRow[] = [
     { key: "transfers", label: "Transfers", step: "transfers", advice: "Haaland → Solanke", detail: "+2.4 pts over GW29–31 · free transfer", why: "Solanke faces WHU (H).", status: "in-plan", statusText: "In your plan" },
     { key: "captain", label: "Captain", step: "captain", advice: "Salah (LIV)", status: "differs", statusText: "Your plan: Palmer" },

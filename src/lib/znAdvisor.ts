@@ -52,6 +52,9 @@ function transfersRow({ plan, planMoves, transferOpts, pending }: AdvisorInput):
     return { ...base, advice: `${CHIP_LABELS[plan.chip]} squad`, status: "in-plan", statusText: "In your plan · all moves free" };
   }
   if (!transferOpts) {
+    // No answer to compare with (e.g. after a reload): a decided plan still says what it does.
+    if (plan?.transfer === "make" && planMoves.length) return { ...base, advice: moveText(planMoves), status: "in-plan", statusText: "In your plan · run ZN Pick to compare" };
+    if (plan?.transfer === "roll") return { ...base, advice: "Roll the free transfer", status: "in-plan", statusText: "In your plan · run ZN Pick to compare" };
     return { ...base, advice: waiting(pending), status: "waiting", statusText: "No answer yet" };
   }
   const makeIsZn = Boolean(transferOpts.make?.zn);
@@ -72,7 +75,11 @@ function transfersRow({ plan, planMoves, transferOpts, pending }: AdvisorInput):
 function captainRow({ captainLab, planCaptainId, nameOf, pending }: AdvisorInput): AdvisorRow {
   const base = { key: "captain", label: "Captain", step: "captain" } as const;
   const zn = captainLab?.candidates.find((c) => c.id === captainLab.znPickId);
-  if (!captainLab || !zn) return { ...base, advice: waiting(pending), status: "waiting", statusText: "No answer yet" };
+  if (!captainLab || !zn) {
+    const own = planCaptainId != null ? nameOf(planCaptainId) : undefined;
+    if (own) return { ...base, advice: own, status: "in-plan", statusText: "In your plan · run ZN Pick to compare" };
+    return { ...base, advice: waiting(pending), status: "waiting", statusText: "No answer yet" };
+  }
   const row = { ...base, advice: `${zn.name} (${zn.team})`, detail: `${zn.xpts.toFixed(1)} xPts, doubled ${zn.doubled.toFixed(1)}`, why: captainLab.subcopy || undefined };
   if (planCaptainId == null) return { ...row, status: "open", statusText: "Not decided yet" };
   if (planCaptainId === zn.id) return { ...row, status: "in-plan", statusText: "In your plan" };

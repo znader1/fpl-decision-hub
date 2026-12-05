@@ -268,7 +268,9 @@ function SummaryTab({
  *  severity as a word so colour is never the only signal. */
 function SquadFlags({ recommendation }: { recommendation: FplTeamRecommendation }) {
   const insights = recommendation.squad_insights?.summary_points ?? [];
-  if (insights.length === 0) return null;
+  // Notes alone ask for nothing (e.g. "No major squad warning flags detected"):
+  // the list shows only when something is Act or Watch (2026-12-05).
+  if (!insights.some((i) => i.severity === "high" || i.severity === "medium")) return null;
   const word = (sev?: string) => (sev === "high" ? "Act" : sev === "medium" ? "Watch" : "Note");
   return (
     <ul className="flex flex-col gap-1.5" aria-label="Flags">
@@ -529,7 +531,13 @@ export const RecommendationsPanel = ({
     { id: "chips", label: "Chips", icon: Sparkles },
   ];
 
-  const moveCount = recommendation?.transfers?.moves?.length ?? 0;
+  // The badge counts ZN Pick's own moves (the verdict the Transfers step shows),
+  // not the beam list behind it, which also holds alternatives (2026-12-05: a
+  // one-move plan showed "3").
+  const verdict = recommendation?.transfer_plan_horizon?.verdict_detail;
+  const moveCount = verdict
+    ? verdict.action === "roll" ? 0 : verdict.moves.length
+    : recommendation?.transfers?.moves?.length ?? 0;
 
   // Read-only "Why" panel: it explains ZN Pick's answer, so until there is
   // one (or one is on its way) it takes no room at all (2026-12).

@@ -101,6 +101,12 @@ describe("buildZnAdvisor transfers", () => {
     expect(row(input({ transferOpts: null, pending: true }), "transfers").advice).toBe("ZN Pick is working…");
   });
 
+  it("with no answer, a decided plan still says what it does", () => {
+    const r = row(input({ transferOpts: null, plan: plan({ transfer: "make", locked: true }), planMoves: [riceOut] }), "transfers");
+    expect(r).toMatchObject({ advice: "Rice → Rogers", status: "in-plan", statusText: "In your plan · run ZN Pick to compare" });
+    expect(row(input({ captainLab: null, planCaptainId: 2 }), "captain")).toMatchObject({ advice: "Palmer", status: "in-plan" });
+  });
+
   it("on a wildcard plan the draft is the transfer", () => {
     expect(row(input({ plan: plan({ chip: "wildcard" }) }), "transfers").advice).toBe("Wildcard squad");
   });
@@ -111,7 +117,7 @@ describe("buildZnAdvisor captain and chip", () => {
     expect(row(input(), "captain")).toMatchObject({ advice: "Salah (LIV)", status: "open" });
     expect(row(input({ planCaptainId: 1 }), "captain").status).toBe("in-plan");
     expect(row(input({ planCaptainId: 2 }), "captain")).toMatchObject({ status: "differs", statusText: "Your plan: Palmer" });
-    expect(row(input({ captainLab: null }), "captain").status).toBe("waiting");
+    expect(row(input({ captainLab: null, planCaptainId: null }), "captain").status).toBe("waiting");
   });
 
   it("chip: the Chip step's ZN card against the plan's chip", () => {
