@@ -191,6 +191,23 @@ describe("GwPlanProvider", () => {
     });
   });
 
+  it("reads the account again when the tab comes back, so another device's newer edit shows", async () => {
+    const remote = fakeRemote(null);
+    remote.release();
+    const { result } = renderHook(() => useGwPlan(), { wrapper: wrap(squad, 29, { userId: "u1", remote }) });
+    await flush();
+    expect(result.current.plan?.cap).toBe(5);
+    expect(remote.load).toHaveBeenCalledTimes(1);
+    // Another device saves a newer plan with a different captain.
+    await remote.save({ userId: "u1", entryId: 7, gw: 29 }, { plan: { ...seedPlan(squad), cap: 9 }, base: seedPlan(squad), updatedAt: "2099-01-01T00:00:00Z" });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await flush();
+    expect(remote.load).toHaveBeenCalledTimes(2);
+    expect(result.current.plan?.cap).toBe(9);
+  });
+
   it("throws outside the provider", () => {
     expect(() => renderHook(() => useGwPlan())).toThrow(/GwPlanProvider/);
   });

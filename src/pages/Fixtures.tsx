@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { readPrioritizeInjured, znPickKey } from "@/lib/znPickCache";
 import { CalendarCheck, CalendarRange, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,7 +28,9 @@ import {
   type PlannerSwap,
   type SwapSummary,
 } from "@/lib/plannerSwaps";
-import { parseStoredPlan, planStorageKey, wildcardSquadView } from "@/lib/gwPlan";
+import { newerPlan, parseStoredPlan, planStorageKey, wildcardSquadView } from "@/lib/gwPlan";
+import { supabasePlanRemote } from "@/lib/gwPlanRemote";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   buildPlannerRows,
   chipWindowsInRange,
@@ -264,7 +267,7 @@ const Fixtures = () => {
     enabled: hasEntry && gw !== null,
   });
   const chipPlanQuery = useQuery<ChipPlanResponse>({
-    queryKey: ["chipPlan", entryId, gw],
+    queryKey: ["chipPlan", entryId],
     queryFn: ({ signal }) => fetchChipPlan(entryId, undefined, signal),
     enabled: hasEntry && gw !== null,
     staleTime: 5 * 60_000,
@@ -272,21 +275,31 @@ const Fixtures = () => {
   });
   // The slow one (Fly cold start + optimiser). Keyed by horizon because the
   // backend computes per-GW xPts and the transfer verdict over that window.
+  // Shared with the plan flow's ZN Pick (znPickKey): same request, one answer.
+  const prioritizeInjured = readPrioritizeInjured();
   const recQuery = useQuery<FplTeamRecommendation>({
-    queryKey: ["planner-rec", entryId, gw, horizon],
+    queryKey: znPickKey(entryId, gw, horizon, prioritizeInjured),
     queryFn: ({ signal }) =>
       fetchTeamRecommendation(
-        { entryId, eventId: gw as number, horizonGws: horizon, chipStrategy: "none", includeTransfers: true, applyTransferCount: 0 },
+        {
+          entryId,
+          eventId: gw as number,
+          horizonGws: horizon,
+          chipStrategy: "none",
+          strategy: "none",
+          includeTransfers: true,
+          applyTransferCount: 0,
+          prioritizeInjured,
+        },
         signal,
       ),
     enabled: hasEntry && gw !== null && squadQuery.isSuccess,
-    staleTime: 10 * 60_000,
     retry: 1,
     // Flipping 3 ↔ 6 refires the slow call; the other horizon's answer already
     // holds per-GW xPts for every column, so keep the cells filled meanwhile.
     placeholderData: () => {
       const other = HORIZONS.find((h) => h !== horizon);
-      return queryClient.getQueryData<FplTeamRecommendation>(["planner-rec", entryId, gw, other]);
+      return other === undefined ? undefined : queryClient.getQueryData<FplTeamRecommendation>(znPickKey(entryId, gw, other, prioritizeInjured));
     },
   });
 
@@ -297,15 +310,27 @@ const Fixtures = () => {
   }, [tickerQuery.data, gw]);
 
   // A plan saved with a wildcard draft (Squad page): plan that squad's fixtures,
-  // with a switch back to the real one. Read from this browser's copy of the plan.
-  const wildcardSquad = useMemo(() => {
+  // with a switch back to the real one. The newer of this browser's copy and
+  // the account's, so a plan made on another device shows here too.
+  const { user } = useAuth();
+  const localPlan = useMemo(() => {
     if (!hasEntry || gw === null) return null;
     try {
-      return wildcardSquadView(parseStoredPlan(localStorage.getItem(planStorageKey(entryId, gw)))?.plan, entryId, gw);
+      return parseStoredPlan(localStorage.getItem(planStorageKey(entryId, gw)));
     } catch {
       return null;
     }
   }, [hasEntry, entryId, gw]);
+  const accountPlanQuery = useQuery({
+    queryKey: ["gw-plan-account", user?.id ?? null, entryId, gw],
+    queryFn: () => supabasePlanRemote.load({ userId: user!.id, entryId, gw: gw as number }),
+    enabled: Boolean(user?.id) && hasEntry && gw !== null,
+    retry: false,
+  });
+  const wildcardSquad = useMemo(
+    () => (gw === null ? null : wildcardSquadView(newerPlan(localPlan, accountPlanQuery.data ?? null)?.plan, entryId, gw)),
+    [localPlan, accountPlanQuery.data, entryId, gw],
+  );
   const [showWildcard, setShowWildcard] = useState(true);
   const onWildcard = Boolean(wildcardSquad && showWildcard);
   const plannerSquad = onWildcard ? wildcardSquad : squadQuery.data;

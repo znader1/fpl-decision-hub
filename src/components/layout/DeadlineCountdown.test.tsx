@@ -61,3 +61,20 @@ describe("DeadlineCountdown", () => {
     expect(screen.queryByTestId("deadline-pill")).toBeNull();
   });
 });
+
+import { DEADLINE_REFRESH_DELAY_MS, DEADLINE_RETRY_MS, deadlineRefreshDelay } from "@/lib/deadline";
+
+describe("deadlineRefreshDelay", () => {
+  const deadline = "2026-12-05T11:00:00Z";
+  const t = Date.parse(deadline);
+  it("refetches just after an upcoming deadline", () => {
+    expect(deadlineRefreshDelay(deadline, t - 60_000)).toBe(60_000 + DEADLINE_REFRESH_DELAY_MS);
+  });
+  it("asks again every two minutes while the answer still names the passed deadline, for an hour", () => {
+    expect(deadlineRefreshDelay(deadline, t + 5 * 60_000)).toBe(DEADLINE_RETRY_MS);
+    expect(deadlineRefreshDelay(deadline, t + 61 * 60_000)).toBeNull();
+  });
+  it("does nothing without a deadline", () => {
+    expect(deadlineRefreshDelay(null, t)).toBeNull();
+  });
+});

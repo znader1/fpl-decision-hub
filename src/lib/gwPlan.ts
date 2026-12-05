@@ -507,6 +507,14 @@ export function dropWildcardDraft(base: GwPlan): Partial<GwPlan> {
 }
 
 /** The saved wildcard squad as a squad payload (Fixtures planner), or null. */
+/** The newer of two stored plans (this browser's and the account's). An
+ *  untouched seed has no updatedAt and loses to anything with one. */
+export function newerPlan(a: StoredPlan | null, b: StoredPlan | null): StoredPlan | null {
+  if (!a) return b;
+  if (!b) return a;
+  return (b.updatedAt ?? "") > (a.updatedAt ?? "") ? b : a;
+}
+
 export function wildcardSquadView(plan: GwPlan | null | undefined, entryId: number, eventId: number): FplSquad | null {
   if (!plan || plan.chip !== "wildcard" || !plan.wildcardSquad?.length) return null;
   const byId = new Map(plan.wildcardSquad.map((p) => [p.player_id, p]));
