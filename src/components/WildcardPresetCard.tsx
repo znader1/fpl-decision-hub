@@ -1,7 +1,10 @@
-import { Pin, PinOff, Ban } from "lucide-react";
+import { AlertTriangle, Pin, PinOff, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DraftPitch } from "@/components/DraftPitch";
 import {
+  fixtureRun,
+  gwList,
+  hardNowPicks,
   PRESET_BLURB,
   ROLE_LABELS,
   summary,
@@ -39,6 +42,10 @@ export function WildcardPresetCard({ preset, budgetM, allPlayers = [], onUse, pi
   const pitch = toDraftPitchPlayers(preset.squad);
   const xiIds = new Set(preset.xi_ids);
   const bench = preset.squad.filter((p) => !xiIds.has(p.player_id));
+  const hardNow = hardNowPicks(preset);
+  const runGws = preset.squad
+    .map((p) => (p.fixtures_horizon ?? []).map((f) => f.event_id))
+    .reduce((a, b) => (b.length > a.length ? b : a), [] as number[]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -64,6 +71,53 @@ export function WildcardPresetCard({ preset, budgetM, allPlayers = [], onUse, pi
           );
         })}
       </div>
+
+      {hardNow.length > 0 && (
+        <p data-testid="hard-now" className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <AlertTriangle aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            <span className="font-medium text-foreground">Hard this week:</span>{" "}
+            {hardNow
+              .map((h) => `${h.web_name} v ${h.opponent}${h.laterGws.length > 0 ? `, picked for ${gwList(h.laterGws)}` : ""}`)
+              .join(" · ")}
+          </span>
+        </p>
+      )}
+
+      {runGws.length > 0 && (
+        <details className="text-xs" data-testid="fixture-run">
+          <summary className="cursor-pointer text-muted-foreground">Fixtures {gwList(runGws)}: why these players</summary>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[11px]">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="py-1 pr-2 font-medium">Player</th>
+                  {runGws.map((gw) => (
+                    <th key={gw} className="py-1 pr-2 font-medium">GW{gw}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {preset.squad.map((p) => (
+                  <tr key={p.player_id} className="border-t border-border">
+                    <td className="py-1 pr-2 whitespace-nowrap">
+                      {p.web_name} <span className="text-muted-foreground">{p.team_short}</span>
+                      {!xiIds.has(p.player_id) && <span className="text-muted-foreground"> · bench</span>}
+                    </td>
+                    {fixtureRun(p).map((c) => (
+                      <td key={c.gw} className={`py-1 pr-2 whitespace-nowrap ${c.difficulty === "Hard" ? "font-medium" : ""}`}>
+                        {c.text}
+                        {c.xpts !== null && <span className="text-muted-foreground"> · {fmt1(c.xpts)}</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-[11px] text-muted-foreground">Each cell: opponent, H/A, Easy / Medium / Hard, then xPts that week.</p>
+          </div>
+        </details>
+      )}
 
       <details className="text-xs">
         <summary className="cursor-pointer text-muted-foreground">Pin or ban players</summary>

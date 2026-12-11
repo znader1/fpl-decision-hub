@@ -1,4 +1,5 @@
 import type { DraftPitchPlayer } from "./draftPitch";
+import { difficultyWord, type Difficulty } from "./plannerSwaps";
 import type {
   FplSquad,
   FplTeamRecommendationPlayer,
@@ -60,6 +61,64 @@ export function toDraftPitchPlayers(squad: FplTeamRecommendationPlayer[]): Draft
       }),
     };
   });
+}
+
+/** One gameweek of a player's run, written out: "ARS (A) Hard", a double
+ *  "COV (H) Easy + LEE (A) Medium", or "No game". Words, never colour alone. */
+export interface FixtureRunCell {
+  gw: number;
+  text: string;
+  /** The hardest fixture that week, Easy/Medium/Hard; null on a blank. */
+  difficulty: Difficulty | null;
+  xpts: number | null;
+}
+
+export function fixtureRun(p: FplTeamRecommendationPlayer): FixtureRunCell[] {
+  return (p.fixtures_horizon ?? []).map((f) => {
+    const xpts = typeof f.xpts === "number" ? Math.round(f.xpts * 10) / 10 : null;
+    const labels = (f.fixtures ?? "").split("&").map((s) => s.trim()).filter(Boolean);
+    if (labels.length === 0 || f.fixture_count === 0) return { gw: f.event_id, text: "No game", difficulty: null, xpts };
+    let worst = 0;
+    const parts = labels.map((l) => {
+      const parsed = parseFixtureLabel(l);
+      const fdr = parsed?.diff ?? (typeof f.diff_avg === "number" && f.diff_avg > 0 ? Math.round(f.diff_avg) : 3);
+      worst = Math.max(worst, fdr);
+      return parsed ? `${parsed.opp} (${parsed.home ? "H" : "A"}) ${difficultyWord(fdr)}` : l;
+    });
+    return { gw: f.event_id, text: parts.join(" + "), difficulty: difficultyWord(worst), xpts };
+  });
+}
+
+export interface HardNowPick {
+  player_id: number;
+  web_name: string;
+  /** "ARS (A)" — this week's hard fixture. */
+  opponent: string;
+  /** GWs after this one where the player has an Easy or Medium game. */
+  laterGws: number[];
+}
+
+/** Starters whose first gameweek is Hard: the page says so in words, with
+ *  the weeks they were picked for, so a pick like a Bournemouth defender
+ *  away at Arsenal does not look like a mistake. */
+export function hardNowPicks(preset: WildcardDraftPreset): HardNowPick[] {
+  const xi = new Set(preset.xi_ids);
+  return preset.squad.flatMap((p) => {
+    if (!xi.has(p.player_id)) return [];
+    const run = fixtureRun(p);
+    if (run.length === 0 || run[0].difficulty !== "Hard") return [];
+    const opponent = run[0].text.replace(/ Hard$/, "").split(" + ")[0];
+    const laterGws = run.slice(1).filter((c) => c.difficulty === "Easy" || c.difficulty === "Medium").map((c) => c.gw);
+    return [{ player_id: p.player_id, web_name: p.web_name, opponent, laterGws }];
+  });
+}
+
+/** "GW16–19" for a run of consecutive weeks, "GW16, 18" otherwise. */
+export function gwList(gws: number[]): string {
+  if (gws.length === 0) return "";
+  const consecutive = gws.every((g, i) => i === 0 || g === gws[i - 1] + 1);
+  if (consecutive && gws.length > 1) return `GW${gws[0]}–${gws[gws.length - 1]}`;
+  return `GW${gws.join(", ")}`;
 }
 
 /** XI ids present in every preset that built. */
