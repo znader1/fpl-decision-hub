@@ -53,4 +53,24 @@ describe("WildcardPresetCard", () => {
     expect(onExclude).toHaveBeenCalledWith(5);
     expect(screen.getAllByLabelText("Unpin P9").length).toBeGreaterThan(0);
   });
+
+  it("names a starter with a Hard first fixture and writes the 5-week run in words", () => {
+    const run = (labels: string[]) => labels.map((l, i) => ({ event_id: 15 + i, fixtures: l, fixture_count: l ? 1 : 0, xpts: 4.14 - i * 0 }));
+    const silva = { ...player(2, "DEF", "xi"), web_name: "Silva", team_short: "BOU", fixtures_horizon: run(["A-ARS(D5)", "H-COV(D2)", "A-TOT(D3)", "A-CRY(D4)", "H-AVL(D3)"]) };
+    const p3 = { ...player(3, "DEF", "xi"), fixtures_horizon: run(["H-HUL(D2)", "", "A-LIV(D4)", "H-IPS(D2)", "H-SUN(D2)"]) };
+    const squad = preset.squad.map((p) => (p.player_id === 2 ? silva : p.player_id === 3 ? p3 : p));
+    render(<WildcardPresetCard preset={{ ...preset, squad }} budgetM={100.4} onUse={() => {}} pinned={new Set()} excluded={new Set()} onPin={() => {}} onExclude={() => {}} />);
+    expect(screen.getByTestId("hard-now").textContent).toContain("Silva v ARS (A), picked for GW16, 17, 19");
+    const table = screen.getByTestId("fixture-run");
+    expect(table.textContent).toContain("Fixtures GW15–19");
+    expect(table.textContent).toContain("ARS (A) Hard · 4.1");
+    expect(table.textContent).toContain("COV (H) Easy");
+    expect(table.textContent).toContain("No game");
+  });
+
+  it("shows no hard-fixture line or table without fixtures", () => {
+    render(<WildcardPresetCard preset={preset} budgetM={100.4} onUse={() => {}} pinned={new Set()} excluded={new Set()} onPin={() => {}} onExclude={() => {}} />);
+    expect(screen.queryByTestId("hard-now")).toBeNull();
+    expect(screen.queryByTestId("fixture-run")).toBeNull();
+  });
 });
